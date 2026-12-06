@@ -1,0 +1,2608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightsaber USB Config</title>
+<style>
+:root{
+  --primary:#00d4ff; --primary-hover:#00a8cc; --secondary:#ff6b35;
+  --bg:#11151c; --card:#171d26; --card2:#1e2632; --line:#2a3542;
+  --text:#dfe7f0; --muted:#8b9bb0; --ok:#28c76f; --warn:#ffab00; --err:#ff5c5c;
+  --radius:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45}
+h1,h2,h3{margin:0 0 .6rem;font-weight:600}
+h1{font-size:1.35rem;color:var(--primary)}
+h2{font-size:1.05rem;color:var(--primary);border-bottom:1px solid var(--line);padding-bottom:.4rem}
+h3{font-size:.9rem;color:var(--secondary);margin-top:1.4rem;text-transform:uppercase;letter-spacing:.05em}
+code,.mono{font-family:ui-monospace,Consolas,"Courier New",monospace}
+a{color:var(--primary)}
+hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+      padding:1rem 1.1rem;margin-bottom:1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.9rem}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.9rem}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+
+/* ---------- top bar ---------- */
+header{position:sticky;top:0;z-index:50;background:#0d1117;border-bottom:1px solid var(--line);
+       padding:.6rem 1rem;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+header .title{font-weight:700;color:var(--primary);font-size:1rem;white-space:nowrap}
+header .sub{color:var(--muted);font-size:.75rem}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--err);display:inline-block;margin-right:.4rem}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.busy{background:var(--warn)}
+
+/* ---------- status strip ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.6rem;margin-bottom:1rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:.55rem .7rem}
+.stat .k{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.05rem;font-weight:600;color:var(--primary);margin-top:.15rem}
+.bar{height:5px;background:#0c1016;border-radius:3px;overflow:hidden;margin-top:.35rem}
+.bar>i{display:block;height:100%;background:var(--primary);width:0;transition:width .3s}
+
+/* ---------- tabs ---------- */
+nav.tabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:1rem}
+nav.tabs button{background:var(--card);border:1px solid var(--line);color:var(--muted);
+    padding:.45rem .8rem;border-radius:var(--radius);cursor:pointer;font-size:.85rem}
+nav.tabs button:hover{color:var(--text);border-color:var(--primary)}
+nav.tabs button.active{background:var(--primary);border-color:var(--primary);color:#06222b;font-weight:600}
+.tab{display:none}
+.tab.active{display:block}
+
+/* ---------- form ---------- */
+.fg{margin-bottom:.85rem}
+.fg label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.25rem}
+.fg small{display:block;color:#6b7b8f;font-size:.72rem;margin-top:.2rem}
+input[type=text],input[type=number],input[type=password],select,textarea{
+  width:100%;background:var(--card2);border:1px solid var(--line);color:var(--text);
+  padding:.42rem .55rem;border-radius:6px;font-size:.85rem;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
+input[type=range]{width:100%;accent-color:var(--primary)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);vertical-align:middle}
+.chk{display:flex;align-items:center;gap:.5rem;margin-bottom:.85rem}
+.chk label{margin:0;color:var(--text);font-size:.85rem;cursor:pointer}
+.rv{float:right;color:var(--primary);font-weight:600;font-size:.8rem}
+/* key absent from this device's config: shown, but never written back */
+.fg.missing{opacity:.4}
+/* key absent from config.txt: value shown is the firmware fallback */
+.fg.fw-default input,.fg.fw-default select{border-style:dashed;border-color:#4a5a2e}
+.fg.fw-default label::after{content:" · firmware default";color:var(--warn);font-size:.68rem}
+.fw-tag{color:var(--warn);font-weight:600}
+.fg.missing label::after{content:" · not in config";color:var(--warn);font-size:.68rem}
+
+button,.btn{background:var(--card2);border:1px solid var(--line);color:var(--text);
+  padding:.45rem .85rem;border-radius:6px;cursor:pointer;font-size:.85rem;font-family:inherit}
+button:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#06222b;font-weight:600}
+.btn-primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);color:#06222b}
+.btn-warn{background:var(--secondary);border-color:var(--secondary);color:#2a0f04;font-weight:600}
+.btn-warn:hover:not(:disabled){color:#2a0f04;filter:brightness(1.1)}
+.btn-danger{border-color:var(--err);color:var(--err)}
+.btns{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+
+/* ---------- table ---------- */
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:.72rem;text-transform:uppercase}
+tr:hover td{background:var(--card2)}
+
+/* ---------- console ---------- */
+.console{background:#0a0e13;border:1px solid var(--line);border-radius:var(--radius);
+  padding:.6rem;height:340px;overflow-y:auto;font-family:ui-monospace,Consolas,monospace;
+  font-size:.76rem;white-space:pre-wrap;word-break:break-word;line-height:1.35}
+.console .tx{color:var(--primary)}
+.console .er{color:var(--err)}
+.console .sys{color:var(--muted);font-style:italic}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;right:1rem;bottom:1rem;z-index:200;display:flex;flex-direction:column;gap:.4rem}
+#toast div{background:var(--card2);border:1px solid var(--line);border-left:3px solid var(--primary);
+  padding:.55rem .8rem;border-radius:6px;font-size:.83rem;max-width:340px;box-shadow:0 4px 18px #0008}
+#toast div.err{border-left-color:var(--err)}
+#toast div.ok{border-left-color:var(--ok)}
+
+/* ---------- overlay ---------- */
+#busy{position:fixed;inset:0;background:#0b0e13d9;z-index:300;display:none;
+  align-items:center;justify-content:center;flex-direction:column;gap:.8rem;backdrop-filter:blur(3px)}
+#busy.on{display:flex}
+#busy .t{color:var(--primary);font-size:1rem}
+#busy .p{color:var(--muted);font-size:.8rem;font-family:ui-monospace,monospace}
+.spin{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--primary);
+  border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- charts ---------- */
+.chartbox{background:#0a0e13;border:1px solid var(--line);border-radius:var(--radius);
+  padding:.4rem;margin-bottom:.7rem}
+.chartbox .hd{display:flex;align-items:center;gap:.8rem;font-size:.75rem;color:var(--muted);
+  padding:.1rem .3rem .35rem}
+.chartbox canvas{width:100%;height:150px;display:block}
+.lg{display:inline-flex;align-items:center;gap:.3rem}
+.lg i{width:10px;height:3px;border-radius:2px;display:inline-block}
+.note{background:#1a2430;border-left:3px solid var(--warn);padding:.6rem .8rem;
+  border-radius:0 6px 6px 0;font-size:.8rem;color:#c6d3e2;margin-bottom:1rem}
+.note.info{border-left-color:var(--primary)}
+.pill{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:.05rem .5rem;font-size:.72rem;color:var(--muted)}
+.profsel{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem}
+.profsel button.active{background:var(--secondary);border-color:var(--secondary);color:#2a0f04;font-weight:600}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="busy"><div class="spin"></div><div class="t" id="busyText">Working…</div><div class="p" id="busyProg"></div></div>
+
+<header>
+  <span class="title">⚔️ Lightsaber · USB Serial</span>
+  <span class="sub" id="devName">not connected</span>
+  <span class="spacer"></span>
+  <select id="baud" style="width:auto" title="baud rate"><option value="115200" selected>115200</option><option value="921600">921600</option><option value="230400">230400</option><option value="57600">57600</option></select><button id="btnConnect" class="btn-primary">🔗 Connect</button>
+  <span><span class="dot" id="linkDot"></span><span id="linkText" style="font-size:.8rem">Offline</span></span>
+</header>
+
+<div class="wrap">
+
+  <div class="note" id="transportNote"><b>Before connecting:</b> two firmware settings decide whether commands are read at all, because <code>logging::available()</code> only listens on the channel selected by <code>serial_output</code>. You need <code>serial_handler = 1</code> and <code>serial_output</code> = 0/2/5/7 for the UART0 pins, or 1/2/6/7 for the USB CDC connector. The default, <b>2 (Serial + USB)</b>, reads from both.<br>With <code>CDCOnBoot = Disabled</code>, <code>Serial</code> is UART0 on GPIO43/44 — physically a different port from the USB connector. Requires Chrome, Edge or Opera on desktop.</div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">Active profile</div><div class="v" id="stProfile">–</div></div>
+    <div class="stat"><div class="k">Free heap</div><div class="v" id="stHeap">–</div></div>
+    <div class="stat"><div class="k">Battery</div><div class="v" id="stBatt">–</div>
+      <div class="bar"><i id="stBattBar"></i></div></div>
+    <div class="stat"><div class="k">SD card</div><div class="v" id="stSd">–</div>
+      <div class="bar"><i id="stSdBar"></i></div></div>
+    <div class="stat"><div class="k">IMU temp</div><div class="v" id="stTemp">–</div></div>
+    <div class="stat"><div class="k">Stream</div><div class="v" id="stHz">0 Hz</div></div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="live" class="active">📈 Live IMU</button>
+    <button data-tab="global">🌐 Global</button>
+    <button data-tab="profiles">🎨 Profiles</button>
+    <button data-tab="swing">🌀 Swing</button>
+    <button data-tab="eq">🎚️ Equalizer</button>
+    <button data-tab="calib">📐 Calibration</button>
+    <button data-tab="files">📁 Files</button>
+    <button data-tab="system">⚙️ System</button>
+    <button data-tab="console">💻 Console</button>
+  </nav>
+
+  <!-- ══════════════ LIVE IMU ══════════════ -->
+  <section id="tab-live" class="tab active">
+    <div class="card">
+      <h2>📈 Real-time IMU</h2>
+      <div id="liveHint" class="note info">The chart is fed by <code>imu_stream &lt;hz&gt;</code>, which prints the CSV line <code>t_ms,ax,ay,az,gx,gy,gz,accMag,gyroXZ,gyroY,shockHP,intensity</code>; intensity is a one-sample pulse on the clash, 0 the rest of the time. <b>Starting it puts the saber into DEBUG mode</b> — send <code>debug off</code> to bring normal operation back.<br>The stream is <b>stopped automatically whenever you leave this tab</b> or a bulk read starts, and restarted when you come back. At 115200 baud a 50–200 Hz CSV line is 5–14 kB/s of the ~11.5 kB/s the link carries, so leaving it running would starve <code>config print</code> and every other reply.</div>
+      <div class="row" style="margin-bottom:.9rem">
+        <label class="lg" style="color:var(--muted);font-size:.8rem">Rate <select id="streamHz" style="width:auto"><option value="20">20 Hz</option><option value="50" selected>50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option></select></label><button id="btnStream" class="btn-primary">▶️ Start stream</button><span class="pill">auto-paused outside this tab</span>
+        <span class="spacer"></span>
+        <label class="lg" style="color:var(--muted);font-size:.8rem">
+          Window <select id="chartWindow" style="width:auto">
+            <option value="300">300 samples</option>
+            <option value="600" selected>600 samples</option>
+            <option value="1200">1200 samples</option>
+          </select>
+        </label>
+        <button id="btnFreeze">⏸️ Freeze</button>
+      </div>
+
+      <div class="chartbox">
+        <div class="hd"><b style="color:var(--text)">Gyroscope (dps)</b>
+          <span class="lg"><i style="background:#ff5c5c"></i>X</span>
+          <span class="lg"><i style="background:#28c76f"></i>Y (blade / roll)</span>
+          <span class="lg"><i style="background:#00d4ff"></i>Z</span>
+          <span class="spacer"></span><span id="gyroNow" class="mono"></span></div>
+        <canvas id="cGyro"></canvas>
+      </div>
+
+      <div class="chartbox">
+        <div class="hd"><b style="color:var(--text)">Accelerometer (g)</b>
+          <span class="lg"><i style="background:#ff5c5c"></i>X</span>
+          <span class="lg"><i style="background:#28c76f"></i>Y (blade)</span>
+          <span class="lg"><i style="background:#00d4ff"></i>Z</span>
+          <span class="spacer"></span><span id="accNow" class="mono"></span></div>
+        <canvas id="cAcc"></canvas>
+      </div>
+
+      <div class="chartbox">
+        <div class="hd"><b style="color:var(--text)">Clash intensity (0–100)</b>
+          <span class="lg"><i style="background:#ff6b35"></i>intensity</span>
+          <span class="spacer"></span><span id="intNow" class="mono"></span></div>
+        <canvas id="cInt"></canvas>
+      </div>
+
+      <div class="grid3" style="margin-top:.8rem">
+        <div class="stat"><div class="k">|accel|</div><div class="v mono" id="mAccMag">–</div></div>
+        <div class="stat"><div class="k">|gyro XZ|</div><div class="v mono" id="mGyroXZ">–</div></div>
+        <div class="stat"><div class="k">gyro Y (roll)</div><div class="v mono" id="mGyroY">–</div></div>
+        <div class="stat"><div class="k">Last clash</div><div class="v mono" id="mLastClash">–</div></div>
+        <div class="stat"><div class="k">Packets</div><div class="v mono" id="mPackets">0</div></div>
+        <div class="stat"><div class="k">Clash count</div><div class="v mono" id="mClashes">0</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ GLOBAL ══════════════ -->
+  <section id="tab-global" class="tab">
+    <div class="card">
+      <h2>🌐 Global Settings</h2>
+      <p style="color:var(--muted);font-size:.8rem;margin-top:0">
+        Read with <code>config print</code>, written with <code>config set global &lt;key&gt; &lt;value&gt;</code>.
+        Changes stay in RAM until you press <b>Save to SD</b> (<code>config save</code>), and most of them
+        need a reboot to take effect.<br>
+        <code>config print</code> lists only what <code>/config.txt</code> actually contains. Fields marked
+        <b class="fw-tag">firmware default</b> are keys the file does not have: the value shown is the one the
+        firmware falls back to. Edit one to persist it, or use <b>Write missing keys</b> to write them all.
+      </p>
+      <div id="formGlobal"></div>
+      <div class="btns">
+        <button class="btn-primary" id="gSave">💾 Apply + Save to SD</button>
+        <button id="gReload">🔄 Reload from device</button>
+        <button id="gFill" title="Write every key config.txt does not contain, at its firmware default">🧩 Write missing keys</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ PROFILES ══════════════ -->
+  <section id="tab-profiles" class="tab">
+    <div class="card">
+      <h2>🎨 Profiles</h2>
+      <div class="profsel" id="profSel"></div>
+      <div class="row" style="margin-bottom:1rem">
+        <button id="pSetActive" class="btn-warn">⭐ Set as active profile</button>
+        <span class="pill" id="pActiveHint"></span>
+      </div>
+      <div id="formProfile"></div>
+      <div class="btns">
+        <button class="btn-primary" id="pSave">💾 Apply + Save to SD</button>
+        <button id="pReload">🔄 Reload from device</button>
+        <button id="pFill" title="Write every key this profile does not contain, at its firmware default">🧩 Write missing keys</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ SWING ══════════════ -->
+  <section id="tab-swing" class="tab">
+    <div class="card">
+      <h2>🌀 SmoothSwing v2</h2>
+      <div id="formSwing"></div>
+      <div class="btns">
+        <button class="btn-primary" id="sSave">💾 Apply + Save to SD</button>
+        <button id="sReload">🔄 Reload from device</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ EQ ══════════════ -->
+  <section id="tab-eq" class="tab">
+    <div class="card">
+      <h2>🎚️ Equalizer</h2>
+      <div class="grid">
+        <div class="fg">
+          <label>Active EQ preset (global <code>active_eq_preset</code>)</label>
+          <select id="eqActive"></select>
+        </div>
+        <div class="fg">
+          <label>Preset being edited</label>
+          <select id="eqEdit"></select>
+        </div>
+      </div>
+      <div class="chk"><input type="checkbox" id="eqEnabled"><label for="eqEnabled">Equalizer enabled (<code>enable_eq</code>)</label></div>
+      <div id="eqBands"></div>
+      <div class="btns">
+        <button class="btn-primary" id="eqSave">💾 Apply + Save to SD</button>
+        <button id="eqApplyLive">🔊 Apply live (eq_gain/eq_freq/eq_q)</button>
+        <button id="eqReload">🔄 Reload from device</button>
+      </div>
+      <h3>Audio test</h3>
+      <div class="note info">
+        The equaliser is applied per channel inside <code>audio::mixAudio()</code>, gated only by the global
+        <code>enable_eq</code> — so what you hear here really is equalised.
+        Workflow: pick a sound, tick <b>loop</b>, press <b>Play</b>, then move the band sliders and press
+        <b>🔊 Apply live</b> to hear the change without saving anything.
+      </div>
+      <div class="grid" style="margin-bottom:.6rem">
+        <div class="fg">
+          <label for="eqTestSet">Sound set</label>
+          <select id="eqTestSet"></select>
+        </div>
+        <div class="fg">
+          <label for="eqTestPick">Sound</label>
+          <select id="eqTestPick"></select>
+        </div>
+        <div class="fg">
+          <label for="eqTestCh">Channel</label>
+          <select id="eqTestCh">
+            <option value="3" selected>3 – clash A</option>
+            <option value="4">4 – clash B</option>
+            <option value="0">0 – hum</option>
+            <option value="1">1 – swing A</option>
+            <option value="2">2 – swing B</option>
+          </select>
+          <small>Stick to a clash channel: the state machine rewrites the volume of
+            hum and swing from SmoothSwing on every loop pass.</small>
+        </div>
+      </div>
+      <div class="row">
+        <input type="text" id="eqTestFile" class="mono" placeholder="/sounds/profile1/hum.wav"
+               style="flex:1;min-width:220px" title="Filled in by the pickers; you can also type any path">
+        <label class="lg" style="color:var(--muted);font-size:.8rem">
+          <input type="checkbox" id="eqTestLoop" checked> loop
+        </label>
+        <button id="eqTestPlay" class="btn-primary">▶️ Play</button>
+        <button id="eqTestStop">⏹️ Stop</button>
+      </div>
+      <small style="color:#6b7b8f">Sends <code>loadwav &lt;ch&gt; &lt;file&gt; 1.0 [1]</code> +
+        <code>play &lt;ch&gt;</code> / <code>stop &lt;ch&gt;</code>. The paths come from the configuration
+        read off the saber, so the list shows what this device actually has.</small>
+    </div>
+  </section>
+
+  <!-- ══════════════ CALIBRATION ══════════════ -->
+  <section id="tab-calib" class="tab">
+    <div class="card">
+      <h2>📐 IMU Calibration</h2>
+      <div class="note">
+        These values live in <code>/calib.cfg</code>, <b>not</b> in config.txt. They are read with
+        <code>calib print</code> and written with <code>offset</code> / <code>threshold</code>, then persisted
+        with <code>calib save</code>.
+        <br><code>calibOrientFreeDurationMs</code> and <code>calibScanPhaseDurationMs</code> are shown by the WiFi
+        UI but the firmware exposes no command for them, so they are not editable here.
+      </div>
+      <div id="formCalib"></div>
+      <div class="btns">
+        <button class="btn-primary" id="cSave">💾 Apply + calib save</button>
+        <button id="cReload">🔄 Reload (calib print)</button>
+        <button id="cLoadSd">📥 calib load</button>
+      </div>
+
+      <h3>Procedures (long running — watch the console)</h3>
+      <div class="note">
+        These put the saber into <b>DEBUG mode</b> (blade off, audio stopped); send <code>debug off</code> to go back to normal
+        operation. Follow the spoken/console instructions on the saber itself.
+      </div>
+      <div class="btns">
+        <button id="cCalibrate">🎯 calib calibrate <span class="pill">30 s still</span></button>
+        <button id="cThresholds">📊 calib thresholds <span class="pill">several min</span></button>
+        <button id="cScan">🧭 calib scan</button>
+        <button id="cVerify">✅ calib verify</button>
+        <button id="cInvert">🔃 calib invert_ud</button>
+      </div>
+
+      <h3>Clash sensitivity &amp; detection</h3>
+      <div class="btns">
+        <button id="csEasier">➖ clash_sens easier</button>
+        <button id="csHarder">➕ clash_sens harder</button>
+        <button id="csPrint">🖨️ clash_sens print</button>
+        <button id="csSave">💾 clash_sens save</button>
+        <button id="dtPrint">📋 detection print</button>
+        <button id="ceExplain">💬 clash_explain</button>
+        <button id="chHistory">📜 clash_history 20</button>
+      </div>
+
+      <h3>Blade debug &amp; simulation</h3>
+      <div class="row">
+        <select id="bdMode" style="width:auto">
+          <option value="off">off</option><option value="intensity">intensity</option>
+          <option value="direction">direction</option><option value="threshold">threshold</option>
+          <option value="level">level</option><option value="clash_intensity">clash_intensity</option>
+        </select>
+        <button id="bdSet">blade_debug</button>
+        <span class="spacer"></span>
+        <input type="number" id="simInt" value="60" min="1" max="100" style="width:80px">
+        <button id="simClash">💥 clash_simulate</button>
+        <button id="simFlash">✨ blade_flash</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ FILES ══════════════ -->
+  <section id="tab-files" class="tab">
+    <div class="card">
+      <h2>📁 SD Card browser</h2>
+      <div class="note">
+        Browsing uses <code>ls</code>, <code>rm</code> and <code>mkdir</code>.
+        File <b>upload/download is not available</b> on this transport — the firmware only implements it over
+        HTTP (WiFi UI) and through the binary <code>sdcard send/receive</code> serial protocol.
+      </div>
+      <div class="row" style="margin-bottom:.8rem">
+        <button id="fUp">⬆️ Up</button>
+        <input type="text" id="fPath" value="/" style="flex:1;min-width:180px" class="mono">
+        <button id="fGo">📂 Open</button>
+        <button id="fMkdir">➕ New folder</button>
+        <button id="fRefresh">🔄 Refresh</button>
+      </div>
+      <div id="fList"><p style="color:var(--muted)">Connect and press <b>Open</b>.</p></div>
+    </div>
+  </section>
+
+  <!-- ══════════════ SYSTEM ══════════════ -->
+  <section id="tab-system" class="tab">
+    <div class="card">
+      <h2>⚙️ System</h2>
+      <div class="btns">
+        <button id="sysRefresh" class="btn-primary">🔄 Refresh all</button>
+        <button id="sysRam">ram</button>
+        <button id="sysBatt">battery</button>
+        <button id="sysTemp">temp</button>
+        <button id="sysSd">sdcard info</button>
+        <button id="sysChannels">channels</button>
+        <button id="sysStatus">status</button>
+        <button id="sysProfiles">profiles</button>
+        <button id="sysHelp">help</button>
+      </div>
+      <pre id="sysOut" class="console" style="height:260px;margin-top:1rem"></pre>
+    </div>
+
+    <div class="card">
+      <h2>🎨 Blade test</h2>
+      <div class="note">
+        The firmware has no "arbitrary colour" that lasts. <code>color</code> maps the value through
+        <code>blade::hexToColor()</code>, which returns <b>COLOR_RED</b> for anything not exactly in the
+        31-colour palette; <code>colorw</code> does set the exact RGBW, but it writes the driver without
+        updating <code>currentColor</code>, and <code>blade::update()</code> repaints from
+        <code>currentColor</code> on every loop pass — so a raw colour lasts one iteration.
+        Pick from the palette for a colour that stays.
+      </div>
+      <div class="row">
+        <select id="tcPalette" style="flex:1;min-width:160px"></select>
+        <button id="tcSet" class="btn-primary">Set colour</button>
+        <button id="tcOn">ledon</button>
+        <button id="tcOff">ledoff</button>
+        <span class="spacer"></span>
+        <button id="tcPulse">pulse</button>
+        <button id="tcStopPulse">stoppulse</button>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <label class="lg" style="color:var(--muted);font-size:.8rem">Auto-off after
+          <select id="tcAutoOff" style="width:auto">
+            <option value="3000">3 s</option>
+            <option value="5000" selected>5 s</option>
+            <option value="10000">10 s</option>
+            <option value="30000">30 s</option>
+            <option value="0">never</option>
+          </select>
+        </label>
+        <small style="color:#6b7b8f">Applies to every <b>Test</b> button, here and on the Profiles tab.
+          The page sends <code>ledoff</code> when the time is up — the firmware's own blade auto-off exists
+          but no command reaches it.</small>
+      </div>
+      <div class="row" style="margin-top:.6rem">
+        <input type="color" id="tcColor" value="#00d4ff" style="width:54px;height:34px;padding:2px;background:var(--card2);border:1px solid var(--line);border-radius:6px">
+        <input type="number" id="tcWhite" value="0" min="0" max="255" style="width:80px" title="white level 0-255">
+        <button id="tcRaw">colorw (momentary)</button>
+        <small style="color:#6b7b8f">Exact RGBW, overwritten on the next loop pass.</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>💾 Configuration &amp; power</h2>
+      <div class="btns">
+        <button class="btn-primary" id="cfgSave">💾 config save</button>
+        <button id="cfgPrint">🖨️ config print</button>
+        <button class="btn-danger" id="cfgReset">♻️ config reset (defaults)</button>
+        <button class="btn-danger" id="sysReboot">🔁 reboot</button>
+      </div>
+      <h3>Log channel (runtime)</h3>
+      <div class="row">
+        <select id="logCh" style="width:auto">
+          <option value="0">0 – Serial (UART0)</option>
+          <option value="1">1 – USB CDC</option>
+          <option value="2">2 – Serial + USB</option>
+          <option value="3">3 – None</option>
+          <option value="4">4 – BLE</option>
+          <option value="5">5 – Serial + BLE</option>
+          <option value="6">6 – USB + BLE</option>
+          <option value="7">7 – All</option>
+        </select>
+        <button id="logSet">log &lt;n&gt;</button>
+        <button id="logSave">log save</button>
+        <button id="logOn">log on</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ CONSOLE ══════════════ -->
+  <section id="tab-console" class="tab">
+    <div class="card">
+      <h2>💻 Console</h2>
+      <div class="row" style="margin-bottom:.7rem">
+        <input type="text" id="cmdIn" class="mono" placeholder="type a command, e.g. help" style="flex:1;min-width:200px">
+        <button class="btn-primary" id="cmdSend">Send</button>
+        <button id="cmdClear">Clear</button>
+        <label class="lg" style="color:var(--muted);font-size:.78rem">
+          <input type="checkbox" id="cmdEcho" checked> echo stream lines
+        </label>
+      </div>
+      <div id="cons" class="console"></div>
+      <small style="color:#6b7b8f">↑/↓ browse history. Every command this page sends is logged here too.</small>
+    </div>
+  </section>
+
+  <p style="color:#5a6a7d;font-size:.72rem;text-align:center;margin:1.5rem 0">
+    EVA01_CORE — USB serial control panel (usbconfig.html) · the firmware is not modified by this page
+  </p>
+</div>
+
+<script>
+/* ===================================================================
+   EVA01_CORE — shared application core
+   Transport-independent. Needs a global `Link` object providing:
+     Link.name                       -> "BLE" | "USB"
+     Link.isConnected()              -> bool
+     Link.connect() / Link.disconnect()
+     Link.send(cmd, opts)            -> Promise<string[]>   (response lines)
+     Link.onLine(fn)                 -> unsolicited/async lines
+     Link.onSample(fn)               -> {gx,gy,gz,ax,ay,az,intensity[,t]}
+     Link.onState(fn)                -> (connected:boolean)
+   =================================================================== */
+'use strict';
+
+const $  = id => document.getElementById(id);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+/* ------------------------------------------------------------------ *
+ * Notifications, busy overlay, console
+ * ------------------------------------------------------------------ */
+function toast(msg, kind) {
+  const d = document.createElement('div');
+  if (kind) d.className = kind;
+  d.textContent = msg;
+  $('toast').appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity .4s'; }, 3200);
+  setTimeout(() => d.remove(), 3700);
+}
+
+let busyDepth = 0;
+function busy(on, text, prog) {
+  if (on) { busyDepth++; $('busyText').textContent = text || 'Working…'; }
+  else    { busyDepth = Math.max(0, busyDepth - 1); }
+  $('busyProg').textContent = prog || '';
+  $('busy').classList.toggle('on', busyDepth > 0);
+}
+function busyProgress(txt) { $('busyProg').textContent = txt; }
+
+const MAX_CONSOLE_LINES = 600;
+function cons(line, cls) {
+  const box = $('cons');
+  if (!box) return;
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const s = document.createElement('span');
+  if (cls) s.className = cls;
+  s.textContent = line + '\n';
+  box.appendChild(s);
+  while (box.childNodes.length > MAX_CONSOLE_LINES) box.removeChild(box.firstChild);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+/* ------------------------------------------------------------------ *
+ * Field specifications
+ *   t: chk | num | rng | txt | pwd | sel
+ *   k: config key   l: label   h: help
+ * ------------------------------------------------------------------ */
+const LOG_CHANNELS = [
+  ['0', 'Serial (UART0)'], ['1', 'USB CDC'], ['2', 'Serial + USB'], ['3', 'None'],
+  ['4', 'BLE'], ['5', 'Serial + BLE'], ['6', 'USB + BLE'], ['7', 'All']
+];
+
+const BLADE_COLORS = ['Red','Green','Blue','White','Orange','Yellow','Lime','Aqua','Cyan','Sky Blue',
+  'Royal Blue','Violet','Magenta','Pink','Amber','Gold Yellow','Light Green','Turquoise','Electric Blue',
+  'Indigo','Intense Violet','Warm Pink','Scarlet','Gold','Chartreuse','Mint','Cobalt','Night Blue',
+  'Purple','Peach','Lavender'].map((n, i) => [String(i), i + ' – ' + n]);
+
+/* blade_color / clash_color are palette INDEXES, but no command takes an index:
+   `colorw` wants the 0xRRGGBBWW word and `color` the 0xRRGGBB one. This is
+   blade::colorToHex() from blade.cpp, so the Test button shows the exact colour
+   the firmware would light. */
+const BLADE_COLOR_HEX = [
+  0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF7F0000, 0xFFFF0000,
+  0x7FFF0000, 0x00FF7F00, 0x00FFFF00, 0x007FFF00, 0x0000FF7F, 0x7F00FF00,
+  0xFF00FF00, 0xFF007F00, 0xFFBF0000, 0xBFFF0000, 0x7FFF7F00, 0x00FFBF00,
+  0x007FBF00, 0x7F00BF00, 0xBF00FF00, 0xFF007F7F, 0xFF3F0000, 0xBFBF0000,
+  0x3FFF0000, 0x00BF7F00, 0x003FBF00, 0x3F00BF00, 0xBF007F00, 0xFF3F3F00,
+  0x3F3FFF00
+];
+
+/* Audio channels (audio.h). 0-2 are HUM / SWING_A / SWING_B, whose volume the
+   state machine rewrites every single loop iteration from SmoothSwing — a test
+   file loaded there is silenced before it can be heard. 3 and 4 are the
+   one-shot clash channels and are only touched by the mute gesture. */
+const AUDIO_CH = { HUM: 0, SWING_A: 1, SWING_B: 2, CLASH_A: 3, CLASH_B: 4 };
+const TEST_CHANNEL = AUDIO_CH.CLASH_A;
+
+const GLOBAL_FIELDS = [
+  { s: 'System' },
+  { t:'chk', k:'watchdog_enabled',        l:'Watchdog enabled' },
+  { t:'chk', k:'enable_eq',               l:'Equalizer enabled' },
+  { t:'chk', k:'low_power_wait_enabled',  l:'Low power in standby', h:'CPU 240→80 MHz and radio off in STATE_WAIT' },
+  { t:'chk', k:'show_color_boot',         l:'Show blade color at boot' },
+  { t:'rng', k:'show_color_boot_timeout', l:'Boot color timeout', min:500, max:10000, step:100, unit:'ms' },
+  { t:'sel', k:'serial_output',           l:'Log output channel', opts:LOG_CHANNELS, h:'logging::OutputType — value in config.txt IS the enum value' },
+  { t:'chk', k:'serial_handler',          l:'Serial command handler' },
+  { t:'chk', k:'print_parameters',        l:'Print parameters at boot' },
+  { t:'chk', k:'print_calibration',       l:'Print calibration at boot' },
+
+  { s: 'Wireless' },
+  { t:'chk', k:'ble_enabled',             l:'BLE enabled', h:'Turning this OFF disconnects this page on the next reboot' },
+  { t:'txt', k:'ble',                     l:'BLE device name', h:'Stored but NOT applied to advertising — the real name is hardcoded in EVA01_CORE.ino' },
+  { t:'txt', k:'wifi_ssid',               l:'WiFi SSID' },
+  { t:'pwd', k:'wifi_password',           l:'WiFi password' },
+  { t:'num', k:'wifi_channel',            l:'WiFi channel', min:1, max:13, step:1 },
+  { t:'chk', k:'wifi_long_range',         l:'WiFi long range (802.11b only)', h:'More range, much slower' },
+  { t:'txt', k:'wifi_ip',                 l:'WiFi IP' },
+  { t:'txt', k:'wifi_gateway',            l:'WiFi gateway' },
+  { t:'txt', k:'wifi_netmask',            l:'WiFi netmask' },
+
+  { s: 'Clash detection' },
+  { t:'rng', k:'clash_intensity_threshold',   l:'Clash intensity threshold', min:1, max:100, step:1, h:'0–100, threshold for sound/flash during combat' },
+  { t:'num', k:'clash_cooldown_ms',           l:'Clash cooldown (ms)', min:0, max:2000, step:10 },
+  { t:'num', k:'clash_rearm_factor',          l:'Clash re-arm factor', min:0, max:1, step:0.05, h:'Fraction of shock_trigger below which the signal counts as quiet' },
+  { t:'num', k:'clash_rearm_quiet_ms',        l:'Clash re-arm quiet (ms)', min:0, max:1000, step:10 },
+  { t:'num', k:'clash_post_roll_mask_ms',     l:'Post-roll mask (ms)', min:0, max:2000, step:10 },
+  { t:'num', k:'classify_window_ms',          l:'Impulse classify window (ms)', min:10, max:500, step:5 },
+  { t:'num', k:'mute_max_gyro_dps',           l:'Mute max gyro (dps)', min:0, max:200, step:1, h:'Max total gyro to accept the horizontal mute gesture' },
+  { t:'sel', k:'clash_blade_axis_sign',       l:'Blade axis sign', opts:[['1','+1 normal'],['-1','-1 inverted']] },
+  { t:'num', k:'clash_sens_step_factor',      l:'Sensitivity step factor', min:0.1, max:1, step:0.01, h:'0.85 = −15% per easier/harder step' },
+
+  { s: 'Wakeup (swing)' },
+  { t:'chk', k:'wakeup_swing_enabled',        l:'Wake up on strong swing' },
+  { t:'rng', k:'wakeup_swing_gyro_factor',    l:'Wakeup gyro factor', min:0.1, max:1.5, step:0.05 },
+  { t:'rng', k:'wakeup_swing_hold_ms',        l:'Wakeup hold', min:20, max:1000, step:10, unit:'ms' },
+
+  { s: 'Orientation & roll' },
+  { t:'num', k:'orientation_vertical_cos',    l:'Vertical cosine', min:0, max:1, step:0.01, h:'0.94 ≈ 20°' },
+  { t:'num', k:'orientation_horizontal_cos',  l:'Horizontal cosine', min:0, max:1, step:0.01, h:'0.34 ≈ 70°' },
+  { t:'num', k:'roll_cooldown_ms',            l:'Roll cooldown (ms)', min:0, max:3000, step:10 },
+  { t:'num', k:'clash_roll_detect_gyro_factor',    l:'Roll detect gyro factor', min:0, max:5, step:0.01 },
+  { t:'num', k:'clash_roll_axis_stability_factor', l:'Roll axis stability factor', min:0, max:5, step:0.01 },
+  { t:'num', k:'roll_swing_stability_factor', l:'Roll swing stability factor', min:0, max:10, step:0.1 },
+  { t:'num', k:'roll_accel_centrifuge_factor',l:'Roll accel centrifuge factor', min:0, max:10, step:0.1 },
+  { t:'num', k:'roll_gyro_dominant_factor',   l:'Roll gyro dominant factor', min:0, max:10, step:0.1 },
+  { t:'num', k:'roll_gyro_rolling_factor',    l:'Roll gyro rolling factor', min:0, max:10, step:0.01 },
+
+  { s: 'Calibration procedure' },
+  { t:'num', k:'clash_calibrate_threshold_wait_ms',   l:'Threshold calib wait (ms)', min:1000, max:10000, step:100 },
+  { t:'num', k:'clash_calibrate_threshold_record_ms', l:'Threshold calib record (ms)', min:1000, max:10000, step:100 },
+  { t:'num', k:'clash_hold_duration_ms',              l:'Clash hold duration (ms)', min:1000, max:10000, step:100 },
+  { t:'num', k:'clash_stationary_gyro_threshold_dps', l:'Stationary gyro threshold (dps)', min:1, max:20, step:0.5 },
+
+  { s: 'Gesture hold times' },
+  { t:'num', k:'profile_mode_hold_ms', l:'Profile mode hold (ms)', min:1000, max:30000, step:500 },
+  { t:'num', k:'color_mode_hold_ms',   l:'Color mode hold (ms)', min:1000, max:30000, step:500 },
+  { t:'chk', k:'profilemode_enabled',  l:'Profile mode enabled' },
+
+  { s: 'IMU axis remap' },
+  { t:'sel', k:'imu_axis_remap_index_x', l:'X ← raw axis', opts:[['0','X'],['1','Y'],['2','Z']] },
+  { t:'sel', k:'imu_axis_remap_sign_x',  l:'X sign', opts:[['1','+1'],['-1','-1']] },
+  { t:'sel', k:'imu_axis_remap_index_y', l:'Y ← raw axis', opts:[['0','X'],['1','Y'],['2','Z']] },
+  { t:'sel', k:'imu_axis_remap_sign_y',  l:'Y sign', opts:[['1','+1'],['-1','-1']] },
+  { t:'sel', k:'imu_axis_remap_index_z', l:'Z ← raw axis', opts:[['0','X'],['1','Y'],['2','Z']] },
+  { t:'sel', k:'imu_axis_remap_sign_z',  l:'Z sign', opts:[['1','+1'],['-1','-1']] },
+
+  { s: 'Mode sounds' },
+  { t:'txt', k:'profilemode_wav_path', l:'Profile mode WAV' },
+  { t:'txt', k:'usb_mode_wav_path',    l:'USB mode WAV' },
+  { t:'txt', k:'wifi_mode_wav_path',   l:'WiFi mode WAV' },
+  { t:'txt', k:'color_enabled_wav_path',  l:'Color carousel enter WAV' },
+  { t:'txt', k:'color_disabled_wav_path', l:'Color carousel exit WAV' },
+  { t:'txt', k:'profile1_wav_path',    l:'Profile 1 WAV' },
+  { t:'txt', k:'profile2_wav_path',    l:'Profile 2 WAV' },
+  { t:'txt', k:'profile3_wav_path',    l:'Profile 3 WAV' },
+  { t:'txt', k:'profile4_wav_path',    l:'Profile 4 WAV' },
+  { t:'txt', k:'profile5_wav_path',    l:'Profile 5 WAV' }
+];
+
+const SWING_FIELDS = [
+  { s: 'Core' },
+  { t:'rng', k:'smoothswing2_SmoothSwingSensitivity', l:'Swing sensitivity', min:100, max:1000, step:10 },
+  { t:'rng', k:'smoothswing2_MaxGainHum',   l:'Max hum gain', min:0, max:1, step:0.01 },
+  { t:'rng', k:'smoothswing2_MinGainHum',   l:'Min hum gain', min:0, max:1, step:0.01 },
+  { t:'rng', k:'smoothswing2_SwingOverdrive', l:'Swing overdrive', min:0, max:1, step:0.01 },
+  { t:'rng', k:'smoothswing2_RollGain',     l:'Roll gain', min:0, max:1, step:0.01 },
+
+  { s: 'Thresholds' },
+  { t:'num', k:'smoothswing2_g_flSameSwingDirThreshold',  l:'Same swing direction threshold', min:0, max:1, step:0.01 },
+  { t:'num', k:'smoothswing2_g_flSwingStrengthThreshold', l:'Swing strength threshold', min:0, max:1, step:0.01 },
+  { t:'num', k:'smoothswing2_MAX_CHANGE_RATE', l:'Max change rate', min:0, max:1, step:0.01 },
+  { t:'num', k:'smoothswing2_HYSTERESIS',      l:'Hysteresis', min:0, max:1, step:0.005 },
+
+  { s: 'Transition angles (degrees)' },
+  { t:'num', k:'smoothswing2_m_flMinPitchBoundaryRads',     l:'Min pitch boundary', min:0, max:180, step:1 },
+  { t:'num', k:'smoothswing2_m_flMaxPitchBoundaryRads',     l:'Max pitch boundary', min:0, max:180, step:1 },
+  { t:'num', k:'smoothswing2_m_flHalfTransition1AngleRads', l:'Half transition 1 angle', min:0, max:180, step:1 },
+  { t:'num', k:'smoothswing2_m_flHalfTransition2AngleRads', l:'Half transition 2 angle', min:0, max:180, step:1 },
+
+  { s: 'Timing' },
+  { t:'num', k:'smoothswing2_MaxFrameTime', l:'Max frame time (s)', min:0.001, max:0.2, step:0.001 },
+  { t:'num', k:'smoothswing2_StartDelayMs', l:'Start delay (ms)', min:0, max:5000, step:50, h:'Delay before SmoothSwing kicks in after ignition' }
+];
+
+const PROFILE_FIELDS = [
+  { s: 'Appearance' },
+  { t:'sel', k:'blade_color', l:'Blade color', opts:BLADE_COLORS, test:'blade' },
+  { t:'sel', k:'clash_color', l:'Clash color', opts:BLADE_COLORS, test:'clash' },
+  { t:'sel', k:'blade_mode',  l:'Blade mode', opts:[['0','0 – Static'],['1','1 – Pulse'],['2','2 – Heat/Cool']] },
+  { t:'rng', k:'clash_duration_ms', l:'Clash flash duration', min:50, max:1000, step:10, unit:'ms' },
+  { t:'rng', k:'poweron_off_fade_ms', l:'Power on/off fade', min:0, max:3000, step:50, unit:'ms' },
+
+  { s: 'Gesture timeouts' },
+  { t:'rng', k:'change_color_timeout_ms', l:'Change color timeout', min:500, max:10000, step:100, unit:'ms' },
+  { t:'rng', k:'mute_timeout_ms',         l:'Mute timeout', min:500, max:10000, step:100, unit:'ms' },
+  { t:'rng', k:'shutdown_timeout_ms',     l:'Shutdown timeout', min:500, max:10000, step:100, unit:'ms' },
+
+  { s: 'Random fonts' },
+  { t:'chk', k:'random_swing_font', l:'Random swing font' },
+  { t:'chk', k:'random_clash_font', l:'Random clash font' },
+
+  { s: 'Main sounds' },
+  { t:'txt', k:'poweron',  l:'Power on',  play:1 },
+  { t:'txt', k:'poweroff', l:'Power off', play:1 },
+  { t:'txt', k:'hum',      l:'Hum',       play:1 },
+  { t:'txt', k:'ready',    l:'Ready',     play:1 },
+  { t:'txt', k:'ccw',      l:'Roll CW',   play:1 },
+  { t:'txt', k:'acw',      l:'Roll CCW',  play:1 },
+
+  { s: 'Heat / Cool effect (blade_mode = 2)' },
+  { t:'rng', k:'heatcool_timeout_ms',      l:'Heat/cool timeout', min:500, max:10000, step:100, unit:'ms' },
+  { t:'rng', k:'heatcool_min_light',       l:'Min light', min:0, max:100, step:1 },
+  { t:'rng', k:'heatcool_max_light',       l:'Max light', min:0, max:100, step:1 },
+  { t:'rng', k:'heatcool_heating_period',  l:'Heating period', min:10, max:1000, step:10, unit:'ms' },
+  { t:'rng', k:'heatcool_cooling_period',  l:'Cooling period', min:10, max:1000, step:10, unit:'ms' },
+  { t:'rng', k:'heatcool_time_increasing', l:'Time increasing', min:100, max:5000, step:100, unit:'ms' },
+  { t:'rng', k:'heatcool_time_decreasing', l:'Time decreasing', min:100, max:5000, step:100, unit:'ms' },
+
+  { s: 'Pulse effect (blade_mode = 1)' },
+  { t:'rng', k:'pulse_min',    l:'Pulse min', min:0, max:100, step:1 },
+  { t:'rng', k:'pulse_max',    l:'Pulse max', min:0, max:100, step:1 },
+  { t:'rng', k:'pulse_period', l:'Pulse period', min:500, max:5000, step:100, unit:'ms' }
+];
+for (let i = 1; i <= 5; i++) PROFILE_FIELDS.push(
+  i === 1 ? { s: 'Swing sounds (high / low)' } : null,
+  { t:'txt', k:'swing_h' + i, l:'Swing high ' + i, play:1 },
+  { t:'txt', k:'swing_l' + i, l:'Swing low ' + i,  play:1 }
+);
+for (let i = 1; i <= 9; i++) PROFILE_FIELDS.push(
+  i === 1 ? { s: 'Clash sounds' } : null,
+  { t:'txt', k:'clash' + i, l:'Clash ' + i, play:1 }
+);
+const PROFILE_FIELDS_CLEAN = PROFILE_FIELDS.filter(Boolean);
+
+/* Calibration lives in /calib.cfg. `cmd` describes how each value is written. */
+const CALIB_FIELDS = [
+  { s: 'IMU offsets' },
+  { t:'num', k:'offsetAccelX', l:'Accel offset X (g)',   step:0.0001, cmd:'offset accel x' },
+  { t:'num', k:'offsetAccelY', l:'Accel offset Y (g)',   step:0.0001, cmd:'offset accel y' },
+  { t:'num', k:'offsetAccelZ', l:'Accel offset Z (g)',   step:0.0001, cmd:'offset accel z' },
+  { t:'num', k:'offsetGyroX',  l:'Gyro offset X (dps)',  step:0.001,  cmd:'offset gyro x' },
+  { t:'num', k:'offsetGyroY',  l:'Gyro offset Y (dps)',  step:0.001,  cmd:'offset gyro y' },
+  { t:'num', k:'offsetGyroZ',  l:'Gyro offset Z (dps)',  step:0.001,  cmd:'offset gyro z' },
+
+  { s: 'Swing thresholds' },
+  { t:'num', k:'swingAccelMagMax', l:'Swing accel max (g)',   step:0.01, cmd:'threshold swing accel_max' },
+  { t:'num', k:'swingGyroMagMax',  l:'Swing gyro max (dps)',  step:1,    cmd:'threshold swing gyro_max' },
+
+  { s: 'Roll threshold' },
+  { t:'num', k:'rollGyroYPeak', l:'Roll gyro Y peak (dps)', step:1, cmd:'threshold roll gyro_peak' },
+
+  { s: 'Shock detector (high-pass)' },
+  { t:'num', k:'shockTriggerG',   l:'Shock trigger (g)',       step:0.01,   cmd:'threshold clash shock_trigger' },
+  { t:'num', k:'shockHpCutoffHz', l:'HP cutoff (Hz)',          step:5,      cmd:'threshold clash shock_hp_hz' },
+  { t:'num', k:'shockImpLight',   l:'Impulse light (g·s)',     step:0.0001, cmd:'threshold clash shock_imp_light' },
+  { t:'num', k:'shockImpMedium',  l:'Impulse medium (g·s)',    step:0.0001, cmd:'threshold clash shock_imp_medium' },
+  { t:'num', k:'shockImpStrong',  l:'Impulse strong (g·s)',    step:0.0001, cmd:'threshold clash shock_imp_strong' }
+];
+
+/* ------------------------------------------------------------------ *
+ * Firmware defaults
+ *
+ * `config print` dumps globalParams/profileParams, and those maps hold
+ * EXACTLY the lines found in /config.txt: config::_parseConfigFile()
+ * clears them first, and createDefaultConfig() only runs when the file
+ * fails to load. So any key the firmware reads with a fallback
+ * (cfg.getInt("k", default)) but which was never written to the file is
+ * simply absent from the dump.
+ *
+ * The WiFi UI never shows this because /api/global serves the RAM
+ * GlobalSettings struct, which is always fully populated; and only the
+ * WiFi save path calls config::syncAllAndSave(), the one function that
+ * materialises every key. Serial/BLE `config save` calls plain save(),
+ * which writes back just what is already in the map.
+ *
+ * These tables let the page show the value the firmware is really using
+ * for an absent key, instead of whatever a checkbox or slider defaults to.
+ * ------------------------------------------------------------------ */
+/* Firmware defaults for every global key the firmware knows (79).
+ * Extracted from config::createDefaultConfig() in config.cpp. */
+const FW_DEFAULT_GLOBAL = {
+  'active_eq_preset':                    'preset1',
+  'active_profile':                      '1',
+  'ble':                                 'deviceName',
+  'ble_enabled':                         '0',
+  'clash_blade_axis_sign':               '1',
+  'clash_calibrate_threshold_record_ms': '5000',
+  'clash_calibrate_threshold_wait_ms':   '5000',
+  'clash_cooldown_ms':                   '150',
+  'clash_hold_duration_ms':              '2500',
+  'clash_intensity_threshold':           '20',
+  'clash_post_roll_mask_ms':             '300',
+  'clash_rearm_factor':                  '0.5',
+  'clash_rearm_quiet_ms':                '60',
+  'clash_roll_axis_stability_factor':    '0.65',
+  'clash_roll_detect_gyro_factor':       '0.35',
+  'clash_sens_step_factor':              '0.85',
+  'clash_stationary_gyro_threshold_dps': '8.0',
+  'classify_window_ms':                  '70',
+  'color_disabled_wav_path':             '/sounds/common/color_disabled.wav',
+  'color_enabled_wav_path':              '/sounds/common/color_enabled.wav',
+  'color_mode_hold_ms':                  '10000',
+  'enable_eq':                           '1',
+  'imu_axis_remap_index_x':              '0',
+  'imu_axis_remap_index_y':              '1',
+  'imu_axis_remap_index_z':              '2',
+  'imu_axis_remap_sign_x':               '1',
+  'imu_axis_remap_sign_y':               '1',
+  'imu_axis_remap_sign_z':               '1',
+  'low_power_wait_enabled':              '1',
+  'mute_max_gyro_dps':                   '30',
+  'orientation_horizontal_cos':          '0.34',
+  'orientation_vertical_cos':            '0.94',
+  'print_calibration':                   '0',
+  'print_parameters':                    '0',
+  'profile1_wav_path':                   '/sounds/common/Profile1.wav',
+  'profile2_wav_path':                   '/sounds/common/Profile2.wav',
+  'profile3_wav_path':                   '/sounds/common/Profile3.wav',
+  'profile4_wav_path':                   '/sounds/common/Profile4.wav',
+  'profile5_wav_path':                   '/sounds/common/Profile5.wav',
+  'profile_mode_hold_ms':                '10000',
+  'profilemode_enabled':                 '0',
+  'profilemode_wav_path':                '/sounds/common/PROFILE_MODE.wav',
+  'roll_accel_centrifuge_factor':        '4.0',
+  'roll_cooldown_ms':                    '500',
+  'roll_gyro_dominant_factor':           '2.0',
+  'roll_gyro_rolling_factor':            '0.35',
+  'roll_swing_stability_factor':         '2.5',
+  'serial_handler':                      '1',
+  'serial_output':                       '2',
+  'show_color_boot':                     '1',
+  'show_color_boot_timeout':             '3000',
+  'smoothswing2_HYSTERESIS':             '0.01',
+  'smoothswing2_MAX_CHANGE_RATE':        '0.05',
+  'smoothswing2_MaxFrameTime':           '0.02',
+  'smoothswing2_MaxGainHum':             '0.28',
+  'smoothswing2_MinGainHum':             '0.05',
+  'smoothswing2_RollGain':               '0.2',
+  'smoothswing2_SmoothSwingSensitivity': '540',
+  'smoothswing2_StartDelayMs':           '0',
+  'smoothswing2_SwingOverdrive':         '0.25',
+  'smoothswing2_g_flSameSwingDirThreshold': '0.1',
+  'smoothswing2_g_flSwingStrengthThreshold': '0.1',
+  'smoothswing2_m_flHalfTransition1AngleRads': '30',
+  'smoothswing2_m_flHalfTransition2AngleRads': '90',
+  'smoothswing2_m_flMaxPitchBoundaryRads': '60',
+  'smoothswing2_m_flMinPitchBoundaryRads': '10',
+  'usb_mode_wav_path':                   '/sounds/common/USB_22050.wav',
+  'wakeup_swing_enabled':                '1',
+  'wakeup_swing_gyro_factor':            '0.7',
+  'wakeup_swing_hold_ms':                '100',
+  'watchdog_enabled':                    '1',
+  'wifi_channel':                        '6',
+  'wifi_gateway':                        '192.168.4.1',
+  'wifi_ip':                             '192.168.4.1',
+  'wifi_long_range':                     '0',
+  'wifi_mode_wav_path':                  '/sounds/common/WIFI_22050.wav',
+  'wifi_netmask':                        '255.255.255.0',
+  'wifi_password':                       'supersecret',
+  'wifi_ssid':                           'LIGHTSABER',
+};
+
+/* Firmware defaults for every per-profile key (45). "profileN" in a path
+ * is replaced with the profile actually being edited.
+ * Extracted from config::createDefaultConfig() in config.cpp. */
+const FW_DEFAULT_PROFILE = {
+  'acw':                                 '/sounds/profileN/acw.wav',
+  'blade_color':                         '0',
+  'blade_mode':                          '0',
+  'ccw':                                 '/sounds/profileN/ccw.wav',
+  'change_color_timeout_ms':             '3000',
+  'clash1':                              '/sounds/profileN/clash1.wav',
+  'clash2':                              '/sounds/profileN/clash2.wav',
+  'clash3':                              '/sounds/profileN/clash3.wav',
+  'clash4':                              '/sounds/profileN/clash4.wav',
+  'clash5':                              '/sounds/profileN/clash5.wav',
+  'clash6':                              '/sounds/profileN/clash6.wav',
+  'clash7':                              '/sounds/profileN/clash7.wav',
+  'clash8':                              '/sounds/profileN/clash8.wav',
+  'clash9':                              '/sounds/profileN/clash9.wav',
+  'clash_color':                         '2',
+  'clash_duration_ms':                   '200',
+  'heatcool_cooling_period':             '20',
+  'heatcool_heating_period':             '50',
+  'heatcool_max_light':                  '80',
+  'heatcool_min_light':                  '20',
+  'heatcool_time_decreasing':            '1500',
+  'heatcool_time_increasing':            '1200',
+  'heatcool_timeout_ms':                 '2000',
+  'hum':                                 '/sounds/profileN/hum.wav',
+  'mute_timeout_ms':                     '3000',
+  'poweroff':                            '/sounds/profileN/poweroff.wav',
+  'poweron':                             '/sounds/profileN/poweron.wav',
+  'poweron_off_fade_ms':                 '900',
+  'pulse_max':                           '100',
+  'pulse_min':                           '20',
+  'pulse_period':                        '1500',
+  'random_clash_font':                   '0',
+  'random_swing_font':                   '0',
+  'ready':                               '/sounds/profileN/ready.wav',
+  'shutdown_timeout_ms':                 '3000',
+  'swing_h1':                            '/sounds/profileN/swing_h1.wav',
+  'swing_h2':                            '/sounds/profileN/swing_h2.wav',
+  'swing_h3':                            '/sounds/profileN/swing_h3.wav',
+  'swing_h4':                            '/sounds/profileN/swing_h4.wav',
+  'swing_h5':                            '/sounds/profileN/swing_h5.wav',
+  'swing_l1':                            '/sounds/profileN/swing_l1.wav',
+  'swing_l2':                            '/sounds/profileN/swing_l2.wav',
+  'swing_l3':                            '/sounds/profileN/swing_l3.wav',
+  'swing_l4':                            '/sounds/profileN/swing_l4.wav',
+  'swing_l5':                            '/sounds/profileN/swing_l5.wav',
+};
+
+/* ------------------------------------------------------------------ *
+ * Form rendering
+ * ------------------------------------------------------------------ */
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderForm(container, fields, prefix) {
+  const host = typeof container === 'string' ? $(container) : container;
+  let html = '', open = false;
+  const closeGrid = () => { if (open) { html += '</div>'; open = false; } };
+
+  for (const f of fields) {
+    if (!f) continue;
+    if (f.s) { closeGrid(); html += `<h3>${esc(f.s)}</h3><div class="grid">`; open = true; continue; }
+    if (!open) { html += '<div class="grid">'; open = true; }
+
+    const id = prefix + '_' + f.k;
+    const help = f.h ? `<small>${esc(f.h)}</small>` : '';
+
+    if (f.t === 'chk') {
+      html += `<div class="fg"><div class="chk"><input type="checkbox" id="${id}" data-k="${esc(f.k)}" data-t="chk">
+               <label for="${id}">${esc(f.l)}</label></div>${help}</div>`;
+    } else if (f.t === 'rng') {
+      const unit = f.unit ? ' ' + f.unit : '';
+      html += `<div class="fg"><label for="${id}">${esc(f.l)}<span class="rv" id="${id}_v">–</span></label>
+               <input type="range" id="${id}" data-k="${esc(f.k)}" data-t="rng" data-unit="${esc(unit)}"
+                      min="${f.min}" max="${f.max}" step="${f.step}">${help}</div>`;
+    } else if (f.t === 'sel') {
+      const opts = f.opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+      const test = f.test ? `<button type="button" data-test="${esc(f.test)}" style="flex:0 0 auto">Test</button>` : '';
+      html += `<div class="fg"><label for="${id}">${esc(f.l)}</label>
+               <div class="row" style="flex-wrap:nowrap">
+                 <select id="${id}" data-k="${esc(f.k)}" data-t="sel" style="flex:1">${opts}</select>${test}
+               </div>${help}</div>`;
+    } else if (f.t === 'num') {
+      const a = [];
+      if (f.min !== undefined) a.push(`min="${f.min}"`);
+      if (f.max !== undefined) a.push(`max="${f.max}"`);
+      if (f.step !== undefined) a.push(`step="${f.step}"`);
+      html += `<div class="fg"><label for="${id}">${esc(f.l)}</label>
+               <input type="number" id="${id}" data-k="${esc(f.k)}" data-t="num" ${a.join(' ')}>${help}</div>`;
+    } else { /* txt | pwd */
+      const type = f.t === 'pwd' ? 'password' : 'text';
+      const play = f.play ? `<button type="button" data-play="${esc(f.k)}" title="Play this file" style="flex:0 0 auto">▶</button>` : '';
+      html += `<div class="fg"><label for="${id}">${esc(f.l)}</label>
+               <div class="row" style="flex-wrap:nowrap">
+                 <input type="${type}" id="${id}" data-k="${esc(f.k)}" data-t="txt" style="flex:1">${play}
+               </div>${help}</div>`;
+    }
+  }
+  closeGrid();
+  host.innerHTML = html;
+
+  host.querySelectorAll('input[type=range]').forEach(r => {
+    const upd = () => { const o = $(r.id + '_v'); if (o) o.textContent = r.value + (r.dataset.unit || ''); };
+    r.addEventListener('input', upd); upd();
+  });
+}
+
+/* Write parsed values into a rendered form.
+   `defaults` supplies the firmware default for keys config.txt does not
+   contain: the field then shows the value the saber is actually running
+   with, flagged so it is obvious the key is not persisted yet. Only a key
+   that is in neither place is treated as genuinely unknown. */
+function fillForm(container, values, defaults) {
+  const host = typeof container === 'string' ? $(container) : container;
+  const dflt = defaults || {};
+  host.querySelectorAll('[data-k]').forEach(el => {
+    const fg = el.closest('.fg');
+    const k = el.dataset.k;
+    let v = values[k], state = 'stored';
+    if (v === undefined) { v = dflt[k]; state = (v === undefined) ? 'unknown' : 'default'; }
+
+    el.dataset.state = state;
+    if (fg) {
+      fg.classList.toggle('missing', state === 'unknown');
+      fg.classList.toggle('fw-default', state === 'default');
+      fg.title = state === 'stored' ? ''
+        : state === 'default'
+          ? 'Not in config.txt — showing the firmware default. Change it, or use ' +
+            '"Write missing keys", to persist it.'
+          : 'Unknown to this page and absent from config.txt — never written.';
+    }
+    if (state === 'unknown') return;
+
+    if (el.dataset.t === 'chk') el.checked = (v === '1' || v.toLowerCase() === 'true');
+    else el.value = v;
+    if (el.dataset.t === 'rng') el.dispatchEvent(new Event('input'));
+  });
+}
+
+/* Return {key: value} for every field, as strings the firmware accepts. */
+function readForm(container) {
+  const host = typeof container === 'string' ? $(container) : container;
+  const out = {};
+  host.querySelectorAll('[data-k]').forEach(el => {
+    out[el.dataset.k] = el.dataset.t === 'chk' ? (el.checked ? '1' : '0') : String(el.value).trim();
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * `config print` parser
+ *   [CONFIG] === CONFIGURATION PARAMETERS ===
+ *   --- Global Parameters ---
+ *   key = value
+ *   --- Profile Parameters ---
+ *   [profile1]
+ *     key = value
+ *   === END CONFIGURATION ===
+ * ------------------------------------------------------------------ */
+function parseConfigPrint(lines) {
+  const res = { global: {}, sections: {} };
+  let mode = null, section = null;
+  for (const raw of lines) {
+    const line = raw.replace(/\r$/, '');
+    const t = line.trim();
+    if (!t) continue;
+    if (/-{2,}\s*Global Parameters/i.test(t))  { mode = 'g'; section = null; continue; }
+    if (/-{2,}\s*Profile Parameters/i.test(t)) { mode = 'p'; section = null; continue; }
+    if (/^=== END CONFIGURATION/i.test(t))     { mode = null; continue; }
+    if (/^\[CONFIG\]/i.test(t) || /^={2,}/.test(t)) continue;
+
+    const sec = t.match(/^\[([^\]]+)\]$/);
+    if (sec) { section = sec[1]; res.sections[section] = res.sections[section] || {}; continue; }
+
+    const kv = t.match(/^([A-Za-z0-9_.\-]+)\s*=\s*(.*)$/);
+    if (!kv) continue;
+    const [, k, v] = kv;
+    if (mode === 'g' && !section) res.global[k] = v;
+    else if (section) res.sections[section][k] = v;
+  }
+  return res;
+}
+
+/* `calib print` parser — free text, so each value has its own pattern. */
+function parseCalibPrint(lines) {
+  const txt = lines.join('\n');
+  const o = {};
+  const grab = (re, keys) => {
+    const m = txt.match(re);
+    if (m) keys.forEach((k, i) => { o[k] = m[i + 1]; });
+  };
+  grab(/Accel X:\s*(-?[\d.]+)\s*G,\s*Y:\s*(-?[\d.]+)\s*G,\s*Z:\s*(-?[\d.]+)\s*G/i,
+       ['offsetAccelX', 'offsetAccelY', 'offsetAccelZ']);
+  grab(/Gyro\s+X:\s*(-?[\d.]+)\s*dps,\s*Y:\s*(-?[\d.]+)\s*dps,\s*Z:\s*(-?[\d.]+)\s*dps/i,
+       ['offsetGyroX', 'offsetGyroY', 'offsetGyroZ']);
+  grab(/Swing Accel Max:\s*(-?[\d.]+)\s*G,\s*Gyro Max:\s*(-?[\d.]+)\s*dps/i,
+       ['swingAccelMagMax', 'swingGyroMagMax']);
+  grab(/Roll Gyro Y Peak[^:]*:\s*(-?[\d.]+)\s*dps/i, ['rollGyroYPeak']);
+  grab(/Trigger:\s*(-?[\d.]+)\s*g\s*\|\s*HP cutoff:\s*(-?[\d.]+)\s*Hz/i,
+       ['shockTriggerG', 'shockHpCutoffHz']);
+  grab(/HP impulse:\s*light=(-?[\d.]+)\s+medium=(-?[\d.]+)\s+strong=(-?[\d.]+)/i,
+       ['shockImpLight', 'shockImpMedium', 'shockImpStrong']);
+  return o;
+}
+
+/* ------------------------------------------------------------------ *
+ * Shared device state
+ * ------------------------------------------------------------------ */
+const State = {
+  cfg: { global: {}, sections: {} },
+  profile: 1,
+  loaded: false
+};
+
+/* ------------------------------------------------------------------ *
+ * Strip-chart — small canvas plotter, no external library
+ * ------------------------------------------------------------------ */
+class Strip {
+  constructor(canvas, series, opts) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.series = series;               // [{color, data:[]}]
+    this.opts = Object.assign({ min: null, max: null, pad: 0.15, zero: true }, opts || {});
+    this.cap = 600;
+    this._resize();
+    window.addEventListener('resize', () => this._resize());
+  }
+  /* Returns true when the backing store was actually resized.
+     Called from draw() as well as on window resize: the canvas can measure 0
+     while its tab is hidden or before layout settles, and a chart sized once
+     at construction would stay that way forever. */
+  _resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const r = this.cv.getBoundingClientRect();
+    const w = Math.max(1, Math.round(r.width));
+    const h = Math.max(1, Math.round(r.height || 150));
+    if (w === this.w && h === this.h && this.dpr === dpr) return false;
+    this.w = w; this.h = h; this.dpr = dpr;
+    this.cv.width = w * dpr;
+    this.cv.height = h * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  }
+  setCap(n) {
+    this.cap = n;
+    for (const s of this.series) if (s.data.length > n) s.data.splice(0, s.data.length - n);
+  }
+  push(vals) {
+    for (let i = 0; i < this.series.length; i++) {
+      const d = this.series[i].data;
+      d.push(vals[i]);
+      if (d.length > this.cap) d.shift();
+    }
+  }
+  clear() { for (const s of this.series) s.data.length = 0; this.draw(); }
+  draw() {
+    this._resize();
+    const c = this.ctx, w = this.w, h = this.h;
+    c.clearRect(0, 0, w, h);
+
+    let lo = this.opts.min, hi = this.opts.max;
+    if (lo === null || hi === null) {
+      let mn = Infinity, mx = -Infinity;
+      for (const s of this.series) for (const v of s.data) {
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+      }
+      if (!isFinite(mn)) { mn = -1; mx = 1; }
+      if (this.opts.zero) { mn = Math.min(mn, 0); mx = Math.max(mx, 0); }
+      const span = (mx - mn) || 1;
+      mn -= span * this.opts.pad; mx += span * this.opts.pad;
+      lo = this.opts.min === null ? mn : this.opts.min;
+      hi = this.opts.max === null ? mx : this.opts.max;
+    }
+    if (hi - lo < 1e-9) hi = lo + 1;
+    const y = v => h - ((v - lo) / (hi - lo)) * h;
+
+    /* grid + labels */
+    c.strokeStyle = '#1d2632'; c.lineWidth = 1;
+    c.fillStyle = '#5a6a7d'; c.font = '9px ui-monospace,monospace';
+    for (let i = 0; i <= 4; i++) {
+      const yy = Math.round(h * i / 4) + 0.5;
+      c.beginPath(); c.moveTo(0, yy); c.lineTo(w, yy); c.stroke();
+      const val = hi - (hi - lo) * i / 4;
+      c.fillText(Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(2), 3, yy + (i === 0 ? 9 : -3));
+    }
+    if (lo < 0 && hi > 0) {
+      c.strokeStyle = '#33404f';
+      const yy = Math.round(y(0)) + 0.5;
+      c.beginPath(); c.moveTo(0, yy); c.lineTo(w, yy); c.stroke();
+    }
+
+    /* traces */
+    const n = this.cap;
+    for (const s of this.series) {
+      const d = s.data;
+      if (d.length < 2) continue;
+      c.strokeStyle = s.color; c.lineWidth = 1.2; c.beginPath();
+      const step = w / (n - 1);
+      const off = n - d.length;
+      for (let i = 0; i < d.length; i++) {
+        const px = (off + i) * step, py = y(d[i]);
+        i ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.stroke();
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Live stream plumbing
+ * ------------------------------------------------------------------ */
+const Live = {
+  frozen: false, packets: 0, clashes: 0, lastClash: '–',
+  hzCount: 0, hzT: performance.now(), last: null,
+  gyro: null, acc: null, int: null
+};
+
+function initCharts() {
+  Live.gyro = new Strip($('cGyro'), [
+    { color: '#ff5c5c', data: [] }, { color: '#28c76f', data: [] }, { color: '#00d4ff', data: [] }]);
+  Live.acc = new Strip($('cAcc'), [
+    { color: '#ff5c5c', data: [] }, { color: '#28c76f', data: [] }, { color: '#00d4ff', data: [] }]);
+  Live.int = new Strip($('cInt'), [{ color: '#ff6b35', data: [] }], { min: 0, max: 100 });
+
+  const applyWindow = () => {
+    const n = parseInt($('chartWindow').value, 10);
+    [Live.gyro, Live.acc, Live.int].forEach(s => s.setCap(n));
+  };
+  $('chartWindow').addEventListener('change', applyWindow);
+  applyWindow();
+
+  $('btnFreeze').addEventListener('click', () => {
+    Live.frozen = !Live.frozen;
+    $('btnFreeze').textContent = Live.frozen ? '▶️ Resume' : '⏸️ Freeze';
+  });
+
+  requestAnimationFrame(function loop() {
+    if (!Live.frozen && $('tab-live').classList.contains('active')) {
+      Live.gyro.draw(); Live.acc.draw(); Live.int.draw();
+      if (Live.last) {
+        const s = Live.last, f = (v, d) => v.toFixed(d);
+        $('gyroNow').textContent = `X ${f(s.gx,1)}  Y ${f(s.gy,1)}  Z ${f(s.gz,1)}`;
+        $('accNow').textContent  = `X ${f(s.ax,3)}  Y ${f(s.ay,3)}  Z ${f(s.az,3)}`;
+        $('intNow').textContent  = f(s.intensity, 0);
+        $('mAccMag').textContent = Math.hypot(s.ax, s.ay, s.az).toFixed(3);
+        $('mGyroXZ').textContent = Math.hypot(s.gx, s.gz).toFixed(1);
+        $('mGyroY').textContent  = f(s.gy, 1);
+      }
+      $('mPackets').textContent = Live.packets;
+      $('mClashes').textContent = Live.clashes;
+      $('mLastClash').textContent = Live.lastClash;
+    }
+    requestAnimationFrame(loop);
+  });
+
+  setInterval(() => {
+    const now = performance.now();
+    const hz = Live.hzCount / ((now - Live.hzT) / 1000);
+    Live.hzCount = 0; Live.hzT = now;
+    if (!LiveCtl.active) { LiveCtl.updateBadge(); return; }   // off/idle/paused wording wins
+    const el = $('stHz');
+    el.textContent = hz < 1 ? '0 Hz' : hz.toFixed(0) + ' Hz';
+    el.style.color = hz < 1 ? 'var(--muted)' : (hz < 40 ? 'var(--warn)' : 'var(--primary)');
+  }, 1000);
+}
+
+function onSample(s) {
+  Live.packets++; Live.hzCount++; Live.last = s;
+  if (Live.frozen) return;
+  Live.gyro.push([s.gx, s.gy, s.gz]);
+  Live.acc.push([s.ax, s.ay, s.az]);
+  Live.int.push([s.intensity]);
+  if (s.intensity > 0) {
+    Live.clashes++;
+    Live.lastClash = s.intensity.toFixed(0) + ' @ ' + new Date().toLocaleTimeString();
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * LiveCtl — decides when the IMU stream may actually run.
+ *
+ * Telemetry and command replies share one pipe, and the stream wins:
+ *   USB  a 50-200 Hz CSV line is 5-14 kB/s of the ~11.5 kB/s a 115200
+ *        link carries, so `config print` is starved and the CDC buffer
+ *        backs up;
+ *   BLE  100 Hz of IMU notifications contend for the same connection
+ *        events as the RESP pump, which already emits only one line
+ *        every 50 ms.
+ *
+ * So the stream runs only when all of these hold:
+ *   - the user asked for it          (wanted)
+ *   - the Live IMU tab is on screen  (tab)
+ *   - no bulk read is in flight      (suspend === 0)
+ *   - the link is up
+ *
+ * `Link.setLive(bool)` performs the transport-specific start/stop.
+ * ------------------------------------------------------------------ */
+const LiveCtl = {
+  wanted: false,     // user intent; the transport sets the initial value
+  suspend: 0,        // >0 while a bulk read owns the link
+  /* null = unknown. A fresh link starts here so the first _applyOnce() really
+     asserts the state down to the transport instead of assuming it is already
+     off — assuming wrongly leaves the telemetry running under every command. */
+  active: null,      // what the transport is currently doing
+  _chain: Promise.resolve(),
+
+  onLiveTab() { return $('tab-live').classList.contains('active'); },
+  should()    { return this.wanted && this.suspend === 0 && this.onLiveTab() && Link.isConnected(); },
+
+  /* Queued, like Link.send: awaiting apply() therefore guarantees that this
+     call AND every earlier one have finished talking to the device. That
+     guarantee is what suspendWhile() relies on — an apply() that returned
+     while a start/stop was still in flight would let a bulk read start
+     before the stream had actually stopped. */
+  apply() {
+    const run = () => this._applyOnce();
+    this._chain = this._chain.then(run, run);
+    return this._chain;
+  },
+
+  async _applyOnce() {
+    const want = this.should();
+    if (want !== this.active) {
+      try {
+        await Link.setLive(want);
+        this.active = want;
+      } catch (e) {
+        cons('[ERROR] stream control: ' + e.message, 'er');
+      }
+    }
+    this.updateBadge();
+  },
+
+  async setWanted(v) { this.wanted = v; await this.apply(); },
+
+  /** Run fn with the stream held off, then restore it. */
+  async suspendWhile(fn) {
+    this.suspend++;
+    await this.apply();
+    try { return await fn(); }
+    finally { this.suspend--; await this.apply(); }
+  },
+
+  updateBadge() {
+    const el = $('stHz');
+    if (!el) return;
+    /* Clear the stale wording immediately; the 1 s sampler fills in the rate. */
+    if (this.active)              { el.textContent = '0 Hz';    el.style.color = 'var(--muted)'; return; }
+    if (!Link.isConnected())      { el.textContent = '–';       el.style.color = 'var(--muted)'; }
+    else if (!this.wanted)        { el.textContent = 'off';     el.style.color = 'var(--muted)'; }
+    else if (this.suspend > 0)    { el.textContent = 'paused';  el.style.color = 'var(--warn)'; }
+    else if (!this.onLiveTab())   { el.textContent = 'idle';    el.style.color = 'var(--muted)'; }
+  }
+};
+
+</script>
+<script>
+/* ===================================================================
+   Transport: Web Serial (USB CDC / UART0)
+
+   Commands are plain text terminated by '\n' — the same ones the serial
+   console accepts (SerialCommandHandler::handleSerial).
+
+   Two firmware settings decide whether this works at all, because
+   logging::available()/read() only look at the channel selected by
+   `serial_output` (see logging.cpp):
+     serial_handler = 1
+     serial_output  = 0/2/5/7 for UART0, 1/2/6/7 for the USB CDC port
+   The default, 2 (Serial + USB), reads from both.
+
+   The IMU chart is fed by `imu_stream <hz>`, whose CSV line is
+     t_ms,ax,ay,az,gx,gy,gz,accMag,gyroXZ,gyroY,shockHP,intensity
+   Starting it puts the saber into DEBUG mode until 'debug off'.
+   =================================================================== */
+'use strict';
+
+const CSV_RE = /^\d+(?:,-?\d+(?:\.\d+)?){11}$/;
+
+const Link = {
+  name: 'USB',
+
+  _port: null, _reader: null, _writer: null,
+  _lineCbs: [], _sampleCbs: [], _stateCbs: [],
+  _pending: null,
+  _chain: Promise.resolve(),
+  _buf: '',
+  _streaming: false,
+  _readLoop: null,
+
+  isConnected() { return !!this._port && !!this._writer; },
+  onLine(fn)   { this._lineCbs.push(fn); },
+  onSample(fn) { this._sampleCbs.push(fn); },
+  onState(fn)  { this._stateCbs.push(fn); },
+  _emitState(v) { this._stateCbs.forEach(f => { try { f(v); } catch (e) { console.error(e); } }); },
+
+  async connect() {
+    if (!('serial' in navigator)) {
+      toast('Web Serial is not available in this browser', 'err');
+      return;
+    }
+    try {
+      busy(true, 'Selecting serial port…');
+      this._port = await navigator.serial.requestPort();
+    } catch (e) {
+      busy(false);
+      if (e.name !== 'NotFoundError') toast('Port selection failed: ' + e.message, 'err');
+      return;
+    }
+
+    try {
+      const baud = parseInt($('baud').value, 10) || 115200;
+      busyProgress('Opening at ' + baud + ' baud…');
+      await this._port.open({ baudRate: baud, bufferSize: 16384 });
+      this._writer = this._port.writable.getWriter();
+      this._startReading();
+
+      const inf = this._port.getInfo ? this._port.getInfo() : {};
+      $('devName').textContent = inf.usbVendorId
+        ? `USB ${inf.usbVendorId.toString(16)}:${(inf.usbProductId || 0).toString(16)} @ ${baud}`
+        : 'serial port @ ' + baud;
+      $('btnConnect').textContent = '🔌 Disconnect';
+      busy(false);
+      this._emitState(true);
+    } catch (e) {
+      busy(false);
+      toast('Could not open the port: ' + e.message, 'err');
+      cons('[ERROR] ' + e.message, 'er');
+      this._port = null;
+    }
+  },
+
+  async disconnect() {
+    /* Leave the saber quiet even though we are going away. */
+    if (this._streaming) { try { await this._write('imu_stream stop\n'); } catch (_) {} }
+    this._streaming = false;
+    LiveCtl.wanted = false; LiveCtl.active = null;
+    try { if (this._reader) await this._reader.cancel(); } catch (_) {}
+    try { if (this._writer) { this._writer.releaseLock(); this._writer = null; } } catch (_) {}
+    try { if (this._port) await this._port.close(); } catch (_) {}
+    this._port = null;
+    if (this._pending) this._pending.finish();
+    $('btnConnect').textContent = '🔗 Connect';
+    $('btnStream').textContent = '▶️ Start stream';
+    this._emitState(false);
+    toast('Disconnected', 'err');
+  },
+
+  async _startReading() {
+    const dec = new TextDecoder();
+    while (this._port && this._port.readable) {
+      this._reader = this._port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await this._reader.read();
+          if (done) break;
+          this._buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = this._buf.indexOf('\n')) >= 0) {
+            const line = this._buf.slice(0, i).replace(/\r$/, '');
+            this._buf = this._buf.slice(i + 1);
+            if (line.length) this._line(line);
+          }
+          if (this._buf.length > 8192) this._buf = '';   // runaway guard
+        }
+      } catch (e) {
+        cons('[ERROR] serial read: ' + e.message, 'er');
+        break;
+      } finally {
+        try { this._reader.releaseLock(); } catch (_) {}
+        this._reader = null;
+      }
+    }
+    if (this._port) this.disconnect();
+  },
+
+  _line(line) {
+    /* CSV telemetry never belongs to a command reply */
+    if (CSV_RE.test(line)) {
+      const f = line.split(',');
+      this._sampleCbs.forEach(cb => {
+        try {
+          cb({
+            t: +f[0],
+            ax: +f[1], ay: +f[2], az: +f[3],
+            gx: +f[4], gy: +f[5], gz: +f[6],
+            intensity: +f[11]
+          });
+        } catch (e) { console.error(e); }
+      });
+      return;
+    }
+    if (this._pending) this._pending.push(line);
+    else this._lineCbs.forEach(f => { try { f(line); } catch (e) { console.error(e); } });
+  },
+
+  async _write(text) {
+    const enc = new TextEncoder();
+    await this._writer.write(enc.encode(text));
+  },
+
+  /* --------------------------------------------------------------- *
+   * send() — queued, one command in flight at a time
+   * --------------------------------------------------------------- */
+  send(command, opts) {
+    const run = () => this._send(command, opts || {});
+    this._chain = this._chain.then(run, run);
+    return this._chain;
+  },
+
+  _send(command, o) {
+    return new Promise(async (resolve, reject) => {
+      if (!this.isConnected()) return reject(new Error('not connected'));
+
+      const idle      = o.idle      === undefined ? 400   : o.idle;
+      const firstWait = o.firstWait === undefined ? 1200  : o.firstWait;
+      const timeout   = o.timeout   === undefined ? 30000 : o.timeout;
+      const lines = [];
+      lines.reason = 'idle';          // why the reply was considered finished
+      lines.complete = !o.endRe;      // with no terminator expected, idle IS the end
+      let idleT = null, hardT = null, done = false;
+
+      const finish = why => {
+        if (done) return;
+        done = true;
+        if (why) lines.reason = why;
+        clearTimeout(idleT); clearTimeout(hardT);
+        this._pending = null;
+        resolve(lines);
+      };
+      const arm = ms => { clearTimeout(idleT); if (ms > 0) idleT = setTimeout(() => finish('idle'), ms); };
+
+      this._pending = {
+        finish,
+        push: line => {
+          lines.push(line);
+          if (o.onProgress) { try { o.onProgress(lines.length); } catch (_) {} }
+          if (o.endRe && o.endRe.test(line)) {
+            lines.complete = true;
+            setTimeout(() => finish('end'), 80);
+            return;
+          }
+          arm(idle);
+        }
+      };
+
+      try { await this._write(command + '\n'); }
+      catch (e) { this._pending = null; return reject(e); }
+
+      if (o.fireAndForget) { lines.complete = true; finish('sent'); return; }
+      if (timeout > 0) hardT = setTimeout(() => finish('timeout'), timeout);
+      arm(Math.max(firstWait, idle));
+    });
+  },
+
+  /* --------------------------------------------------------------- *
+   * setLive — start/stop the CSV stream.
+   *
+   * A 50-200 Hz CSV line is 5-14 kB/s of the ~11.5 kB/s a 115200 link
+   * carries, so leaving it running starves every command reply and backs
+   * up the CDC buffer. LiveCtl calls this on tab changes and around bulk
+   * reads; the command itself is the firmware's own `imu_stream`.
+   * --------------------------------------------------------------- */
+  async setLive(on) {
+    if (!this.isConnected()) { this._streaming = false; return; }
+    if (on === this._streaming) return;
+    if (on) {
+      const hz = parseInt($('streamHz').value, 10) || 50;
+      await cmd('imu_stream ' + hz, { idle: 600 });
+    } else {
+      await cmd('imu_stream stop', { idle: 600 });
+    }
+    this._streaming = on;
+  }
+};
+
+/* Buttons.
+   Starting the CSV stream forces the saber into DEBUG mode until the next
+   reboot, so unlike BLE it is never enabled on its own — the user asks for
+   it once, and LiveCtl then pauses/resumes it by tab. */
+$('btnConnect').onclick = () => Link.isConnected() ? Link.disconnect() : Link.connect();
+$('btnStream').onclick = async () => {
+  if (!Link.isConnected()) { toast('Not connected', 'err'); return; }
+  const turningOn = !LiveCtl.wanted;
+  if (turningOn && !confirm(
+      'Start imu_stream?\n\nThe firmware switches to DEBUG mode until "debug off", which ' +
+      'brings normal operation back. The stream is paused automatically whenever ' +
+      'you leave the Live IMU tab.')) return;
+  await LiveCtl.setWanted(turningOn);
+  $('btnStream').textContent = LiveCtl.wanted ? '⏹️ Stop stream' : '▶️ Start stream';
+  toast(turningOn ? 'Streaming — the saber is now in DEBUG mode'
+                  : 'Stream stopped — send "debug off" to leave DEBUG mode',
+        turningOn ? 'ok' : undefined);
+};
+$('streamHz').onchange = async () => {
+  if (LiveCtl.active) { await Link.setLive(false); await LiveCtl.apply(); }
+};
+
+if (!('serial' in navigator)) {
+  $('transportNote').innerHTML =
+    '<b>Web Serial is not available in this browser.</b> Use Chrome, Edge or Opera on desktop ' +
+    '(Safari, Firefox and every mobile browser lack it). The page must be opened over ' +
+    '<code>https://</code>, <code>localhost</code> or <code>file://</code>.';
+  $('btnConnect').disabled = true;
+  $('btnStream').disabled = true;
+}
+
+</script>
+<script>
+/* ===================================================================
+   EVA01_CORE — UI wiring (transport independent)
+   =================================================================== */
+
+/* ------------------------------------------------------------------ *
+ * Tabs
+ * ------------------------------------------------------------------ */
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  $$('nav.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  $$('section.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + b.dataset.tab));
+  /* Telemetry and command replies share one pipe: hand it back to the
+     commands as soon as the Live tab is off screen, and take it again on
+     the way in. */
+  LiveCtl.apply();
+});
+
+/* ------------------------------------------------------------------ *
+ * Command helpers
+ * ------------------------------------------------------------------ */
+function requireLink() {
+  if (!Link.isConnected()) { toast('Not connected', 'err'); return false; }
+  return true;
+}
+
+/* Forms full of greyed-out fields look identical whether the configuration
+   was never read or the device really has no such keys. Say which. */
+function setConfigBanner() {
+  let loadedMsg = null;
+  const absent = State.absentGlobal || [];
+  if (State.loaded && absent.length) {
+    /* config save (serial/BLE) only rewrites keys already in the map, so a
+       config.txt written by an older firmware never gains the newer keys.
+       Only the WiFi UI materialises them, via config::syncAllAndSave(). */
+    loadedMsg =
+      `ℹ️ <b>${absent.length} of ${Object.keys(FW_DEFAULT_GLOBAL).length}</b> global keys are not in ` +
+      '<code>/config.txt</code>, so they show the <b class="fw-tag">firmware default</b> the saber is ' +
+      'actually running with. This is normal for a config.txt written by an older firmware: ' +
+      '<code>config save</code> only rewrites keys the file already has. ' +
+      'Press <b>🧩 Write missing keys</b> to add them — nothing changes behaviourally. ' +
+      `<br><span class="mono" style="font-size:.72rem">${esc(absent.join(', '))}</span>`;
+  }
+  const msg = !Link.isConnected()
+    ? '⚪ Not connected — connect to read the configuration from the saber.'
+    : (State.loaded ? loadedMsg
+       : '⚠️ Configuration not read yet. Press <b>Reload from device</b> below ' +
+         '(<code>config print</code>); the Console tab shows what came back.');
+  ['formGlobal', 'formSwing', 'formProfile'].forEach(id => {
+    /* The absent-globals note belongs to the tabs that show global keys;
+       the Profiles tab has its own scope and would be misinformed by it. */
+    const m = (id === 'formProfile' && msg === loadedMsg) ? null : msg;
+    const host = $(id);
+    let b = host.previousElementSibling;
+    if (!b || !b.classList || !b.classList.contains('cfg-banner')) {
+      if (m === null) return;
+      b = document.createElement('div');
+      b.className = 'note cfg-banner';
+      host.parentNode.insertBefore(b, host);
+    }
+    if (m === null) b.remove();
+    else b.innerHTML = m;
+  });
+}
+
+/** Send one command and log it. */
+async function cmd(c, opts) {
+  cons('> ' + c, 'tx');
+  const lines = await Link.send(c, opts);
+  lines.forEach(l => cons(l));
+  return lines;
+}
+
+/** Send a batch, reporting progress in the busy overlay. Holds the stream off. */
+async function cmdBatch(list, label) {
+  return LiveCtl.suspendWhile(async () => {
+    let i = 0, failed = 0;
+    busy(true, label || 'Sending…');
+    try {
+      for (const c of list) {
+        i++;
+        busyProgress(`${i} / ${list.length}   ${c.slice(0, 46)}`);
+        const r = await cmd(c);
+        if (r.some(l => /^\[ERROR\]|Unknown command|Failed to set/i.test(l))) failed++;
+      }
+    } finally { busy(false); }
+    return { sent: i, failed };
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Config load / save
+ * ------------------------------------------------------------------ */
+async function loadConfig(quiet) {
+  if (!requireLink()) return;
+  return LiveCtl.suspendWhile(() => _loadConfig(quiet));
+}
+
+/* A full config.txt is ~375 lines, and over BLE the firmware emits exactly one
+   line every 50 ms (ble::bleTask) — about 19 s of continuous reply. The idle
+   gap must therefore be generous: it is only a fallback, because the dump ends
+   with "=== END CONFIGURATION ===" and endRe resolves the moment it arrives.
+   Too short an idle silently truncates the dump, and a truncated dump parses
+   into a handful of keys, which shows up as forms that look simply empty. */
+const CFG_READ = {
+  endRe: /^===\s*END CONFIGURATION/i,
+  idle: 8000,
+  firstWait: 12000,
+  timeout: 180000
+};
+
+async function _loadConfig(quiet) {
+  busy(true, 'Reading configuration…', 'config print');
+  try {
+    let lines = await Link.send('config print', Object.assign({
+      onProgress: n => busyProgress(n + ' lines received…')
+    }, CFG_READ));
+    let cfg = parseConfigPrint(lines);
+    cons(`[page] config print: ${lines.length} lines, ended on '${lines.reason}', ` +
+         `${Object.keys(cfg.global).length} global keys, ` +
+         `${Object.keys(cfg.sections).length} sections`, 'sys');
+
+    /* One retry: a truncated or empty dump is almost always a stall on the
+       link, not a device that has no configuration. */
+    if (!lines.complete || !Object.keys(cfg.global).length) {
+      cons('[page] incomplete dump, retrying once…', 'sys');
+      busyProgress('incomplete — retrying…');
+      lines = await Link.send('config print', Object.assign({
+        onProgress: n => busyProgress('retry: ' + n + ' lines received…')
+      }, CFG_READ));
+      cfg = parseConfigPrint(lines);
+      cons(`[page] retry: ${lines.length} lines, ended on '${lines.reason}', ` +
+           `${Object.keys(cfg.global).length} global keys`, 'sys');
+    }
+
+    if (!Object.keys(cfg.global).length) {
+      const hint = lines.length
+        ? `${lines.length} lines came back but none looked like "key = value" — see the Console tab.`
+        : 'No reply at all. Check that the saber is awake and, over serial, that ' +
+          'serial_handler=1 and serial_output matches the port you opened.';
+      toast('Configuration not read. ' + hint, 'err');
+      cons('[ERROR] config print returned nothing usable — forms left untouched.', 'er');
+      setConfigBanner();
+      return;                           // keep whatever was on screen
+    }
+    if (!lines.complete)
+      toast(`Partial configuration: ${Object.keys(cfg.global).length} global keys, ` +
+            'terminator never arrived. Reload before saving.', 'err');
+
+    State.cfg = cfg;
+    State.loaded = true;
+
+    fillForm('formGlobal', State.cfg.global, FW_DEFAULT_GLOBAL);
+    fillForm('formSwing',  State.cfg.global, FW_DEFAULT_GLOBAL);
+
+    State.profile = parseInt(State.cfg.global.active_profile || '1', 10) || 1;
+    renderProfileSelector();
+    showProfile(State.profile);
+    renderEqPresets();
+    renderEqTestPickers();
+
+    $('stProfile').textContent = 'P' + State.profile;
+    const nGlobal = Object.keys(State.cfg.global).length;
+    const nSec = Object.keys(State.cfg.sections).length;
+    const absent = Object.keys(FW_DEFAULT_GLOBAL).filter(k => cfg.global[k] === undefined);
+    State.absentGlobal = absent;
+    if (absent.length)
+      cons(`[page] ${absent.length} global keys are not in config.txt, showing firmware ` +
+           `defaults: ${absent.join(', ')}`, 'sys');
+    setConfigBanner();
+    if (!quiet) toast(`Configuration loaded — ${nGlobal} global keys, ${nSec} sections` +
+                      (absent.length ? `, ${absent.length} using firmware defaults` : ''), 'ok');
+  } catch (e) {
+    toast('Config read failed: ' + e.message, 'err');
+    cons('[ERROR] ' + e.message, 'er');
+  } finally { busy(false); }
+}
+
+/**
+ * Build `config set` commands for the values that actually changed.
+ *
+ * A key the device never reported is NEVER written unless `allowNew` is set.
+ * Checkboxes, selects and sliders always read back *some* value ('0', the
+ * first option, the slider midpoint), so without this guard a missing key
+ * would be silently created with a made-up value — e.g. an absent
+ * `imu_axis_remap_index_y` would be written as 0 when its default is 1.
+ */
+/**
+ * Equal for configuration purposes.
+ *
+ * config::setFloat() writes six decimals, so the device reports
+ * "0.500000" where the form holds "0.5" and "6.000000" where a slider holds
+ * "6". Comparing as strings would therefore rewrite every float key on every
+ * save — 15 of them for a single EQ preset, and at roughly 1.8 s per command
+ * over BLE that is half a minute of pointless traffic and flash churn.
+ */
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (a === '' || b === '' || a === undefined || b === undefined) return false;
+  const na = Number(a), nb = Number(b);
+  return Number.isFinite(na) && Number.isFinite(nb) && na === nb;
+}
+
+function diffCommands(scope, values, stored, allowNew, defaults) {
+  const dflt = defaults || {};
+  const out = [];
+  for (const [k, v] of Object.entries(values)) {
+    let baseline = stored[k];
+    if (baseline === undefined) {
+      /* Absent from config.txt. The firmware default is the honest baseline:
+         writing it back changes nothing, so only an actual edit is worth a
+         command — and that edit is the user explicitly asking for the key to
+         start existing. Without a known default the key stays untouched. */
+      baseline = dflt[k];
+      if (baseline === undefined && !allowNew) continue;
+    }
+    if (sameValue(baseline, v)) continue;
+    if (v === '') { cons(`[skip] ${k}: empty value not sent (firmware rejects it)`, 'sys'); continue; }
+    out.push(`config set ${scope} ${k} ${v}`);
+  }
+  return out;
+}
+
+/** Commands that materialise every key config.txt is missing, at its firmware default. */
+function materialiseCommands(scope, values, stored, defaults) {
+  const out = [];
+  for (const k of Object.keys(defaults)) {
+    if (stored[k] !== undefined) continue;
+    const v = values[k] !== undefined && values[k] !== '' ? values[k] : defaults[k];
+    if (v === '') continue;
+    out.push(`config set ${scope} ${k} ${v}`);
+  }
+  return out;
+}
+
+async function applyScope(scope, container, stored, save, defaults) {
+  if (!requireLink()) return;
+  if (!State.loaded) { toast('Load the configuration first', 'err'); return; }
+  const values = readForm(container);
+  const cmds = diffCommands(scope, values, stored, false, defaults);
+  if (!cmds.length && !save) { toast('Nothing changed'); return; }
+  if (save) cmds.push('config save');
+
+  const r = await cmdBatch(cmds, save ? 'Applying and saving…' : 'Applying…');
+  /* Only keys the device actually has are cached back, so a field that was
+     never reported stays "missing" instead of becoming a made-up baseline. */
+  for (const c of cmds) {
+    const m = c.match(/^config set \S+ (\S+) (.*)$/);
+    if (m) stored[m[1]] = m[2];          // the key exists on the device from now on
+  }
+  toast(r.failed ? `${r.sent} commands, ${r.failed} failed — check the console`
+                 : `${r.sent} commands sent OK`, r.failed ? 'err' : 'ok');
+}
+
+/* Materialise the keys config.txt lacks. This is what the WiFi UI does
+   implicitly on every save (config::syncAllAndSave), and what serial/BLE
+   `config save` does NOT do — it writes back only the keys already in the map. */
+async function fillMissing(scope, container, stored, defaults, label) {
+  if (!requireLink()) return;
+  if (!State.loaded) { toast('Load the configuration first', 'err'); return; }
+  const cmds = materialiseCommands(scope, readForm(container), stored, defaults);
+  if (!cmds.length) { toast(label + ': nothing missing, config.txt is complete', 'ok'); return; }
+  if (!confirm(`Write ${cmds.length} missing ${label} keys to config.txt at their firmware ` +
+               'defaults?\n\nNothing changes behaviourally - these are the values the saber ' +
+               'already uses - but they become visible and editable from now on.')) return;
+  cmds.push('config save');
+  const r = await cmdBatch(cmds, 'Writing missing keys…');
+  toast(r.failed ? `${r.sent} commands, ${r.failed} failed` : `${r.sent - 1} keys written and saved`,
+        r.failed ? 'err' : 'ok');
+  await loadConfig(true);
+}
+
+$('gFill').onclick = () => fillMissing('global', 'formGlobal', State.cfg.global,
+                                       FW_DEFAULT_GLOBAL, 'global');
+$('pFill').onclick = () => fillMissing('profile' + editProfile, 'formProfile',
+                                       profileStore(editProfile), profileDefaults(editProfile),
+                                       'profile ' + editProfile);
+
+$('gReload').onclick = () => loadConfig();
+$('sReload').onclick = () => loadConfig();
+$('pReload').onclick = () => loadConfig();
+$('gSave').onclick  = () => applyScope('global', 'formGlobal', State.cfg.global, true, FW_DEFAULT_GLOBAL);
+$('sSave').onclick  = () => applyScope('global', 'formSwing', State.cfg.global, true, FW_DEFAULT_GLOBAL);
+
+/* ------------------------------------------------------------------ *
+ * Profiles
+ * ------------------------------------------------------------------ */
+let editProfile = 1;
+
+function renderProfileSelector() {
+  const host = $('profSel');
+  host.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const b = document.createElement('button');
+    b.textContent = 'Profile ' + i + (i === State.profile ? ' ★' : '');
+    b.className = (i === editProfile) ? 'active' : '';
+    b.onclick = () => showProfile(i);
+    host.appendChild(b);
+  }
+  $('pActiveHint').textContent = 'Active on the saber: Profile ' + State.profile;
+}
+
+function profileStore(n) {
+  const key = 'profile' + n;
+  State.cfg.sections[key] = State.cfg.sections[key] || {};
+  return State.cfg.sections[key];
+}
+
+/* The default sound paths are built per profile in createDefaultConfig()
+   ("/sounds/profile3/hum.wav"), so the table's "profileN" placeholder is
+   resolved against the profile actually being edited. */
+function profileDefaults(n) {
+  const out = {};
+  for (const [k, v] of Object.entries(FW_DEFAULT_PROFILE))
+    out[k] = v.replace('/profileN/', '/profile' + n + '/');
+  return out;
+}
+
+function showProfile(n) {
+  editProfile = n;
+  renderProfileSelector();
+  fillForm('formProfile', profileStore(n), profileDefaults(n));
+}
+
+$('pSave').onclick  = () => applyScope('profile' + editProfile, 'formProfile',
+                                       profileStore(editProfile), true, profileDefaults(editProfile));
+
+$('pSetActive').onclick = async () => {
+  if (!requireLink()) return;
+  await cmd('profile ' + editProfile);
+  await cmd(`config set global active_profile ${editProfile}`);
+  await cmd('config save');
+  State.cfg.global.active_profile = String(editProfile);
+  State.profile = editProfile;
+  $('stProfile').textContent = 'P' + editProfile;
+  renderProfileSelector();
+  toast('Profile ' + editProfile + ' is now active', 'ok');
+};
+
+/* Test buttons next to the color selects, play buttons next to sound paths */
+$('formProfile').addEventListener('click', async e => {
+  const t = e.target.closest('[data-test]');
+  if (t) {
+    if (!requireLink()) return;
+    const sel = t.parentElement.querySelector('select');
+    await testColor(sel.value);
+    return;
+  }
+  const p = e.target.closest('[data-play]');
+  if (p) {
+    if (!requireLink()) return;
+    const inp = p.parentElement.querySelector('input');
+    if (!inp.value.trim()) { toast('Empty path', 'err'); return; }
+    await playFile(inp.value.trim());
+  }
+});
+
+/**
+ * Light the blade with a palette index.
+ *
+ * Uses `color`, NOT `colorw`. colorw calls blade::setHexColorRGBW(), which
+ * pokes the driver registers but leaves blade::currentColor untouched — and
+ * blade::update() runs every loop iteration and repaints from currentColor,
+ * so a colorw colour survives only until the next pass through the loop.
+ * `color` instead does hexToColor() -> setColor(index), which updates
+ * currentColor, so the colour sticks. The palette word is 0xRRGGBBWW: the
+ * top 24 bits are the RGB argument, the low byte the white level, and
+ * hexToColor() then round-trips exactly back to this index.
+ */
+async function testColor(index) {
+  const i = parseInt(index, 10);
+  const word = BLADE_COLOR_HEX[i];
+  if (word === undefined) { toast('Unknown colour index ' + index, 'err'); return; }
+  const rgb = '0x' + (word >>> 8).toString(16).toUpperCase().padStart(6, '0');
+  const white = word & 0xFF;                       // decimal: the handler uses tokInt
+  /* Armed before awaiting the reply, so the countdown measures from when the
+     blade lights rather than from when the reply is judged complete — over
+     BLE that verdict is an idle gap nearly two seconds after the fact. The
+     send queue still guarantees `color` goes out before `ledoff`. */
+  const ms = testAutoOffMs();
+  armTestAutoOff(ms);
+  await cmd(`color ${rgb} ${white}`);
+  toast(`Blade set to ${BLADE_COLORS[i][1]} (${rgb}, white ${white})` +
+        (ms ? ` — off in ${ms / 1000} s` : ''), 'ok');
+}
+
+/* ------------------------------------------------------------------ *
+ * Auto-off for the test colour
+ *
+ * blade has its own auto-off (setColor(color, autoOffMs), expiring in
+ * blade::update() with a turnOff()), but no command reaches it: the `color`
+ * handler explicitly calls cancelAutoOff() first. So the countdown lives
+ * here, and `ledoff` -> blade::turnOff() -> setColor(COLOR_OFF) ends up in
+ * exactly the same state the firmware's own auto-off would produce.
+ * ------------------------------------------------------------------ */
+let testOffTimer = null;
+
+function testAutoOffMs() {
+  const sel = $('tcAutoOff');
+  return sel ? parseInt(sel.value, 10) : 5000;
+}
+
+function cancelTestAutoOff() {
+  if (testOffTimer) { clearTimeout(testOffTimer); testOffTimer = null; }
+}
+
+/** Restarts the countdown; a second press extends rather than stacking. */
+function armTestAutoOff(ms) {
+  cancelTestAutoOff();
+  if (!ms) return;
+  testOffTimer = setTimeout(async () => {
+    testOffTimer = null;
+    if (!Link.isConnected()) return;          // nothing to turn off any more
+    await cmd('ledoff');
+    cons('[page] test colour auto-off after ' + (ms / 1000) + ' s', 'sys');
+  }, ms);
+}
+
+/**
+ * Play a file for auditioning.
+ *
+ * Always on a clash channel: the state machine rewrites the volume of
+ * HUM/SWING_A/SWING_B from SmoothSwing on every loop iteration
+ * (statemachine.cpp), so a file loaded on channel 0-2 is muted before a
+ * single frame reaches the speaker. Volume is passed explicitly so the
+ * channel's last gain cannot leak into the test.
+ */
+async function playFile(path, ch, loop) {
+  const c = ch === undefined ? TEST_CHANNEL : ch;
+  await cmd(`stop ${c}`);
+  /* handleLoadCommand reads the repeat flag as "1" or "true", and only looks
+     for it after a volume, so the volume has to be spelled out to reach it. */
+  const r = await cmd(`loadwav ${c} ${path} 1.0${loop ? ' 1' : ''}`);
+  if (r.some(l => /^\[ERROR\]/i.test(l))) {
+    toast('Could not load ' + path + ' — see the Console', 'err');
+    return;
+  }
+  await cmd(`play ${c}`);
+}
+
+/* ------------------------------------------------------------------ *
+ * Equalizer
+ * ------------------------------------------------------------------ */
+/* MAX_PRESETS in config.h. createDefaultConfig() creates one
+   [eq_preset_presetN] section per slot, and config::getEQPresetNames()
+   enumerates whichever of them carry valid=1 — there is no numeric cap
+   below MAX_PRESETS anywhere in the firmware. */
+const MAX_EQ_PRESETS = 9;
+const EQ_PRESETS = Array.from({ length: MAX_EQ_PRESETS }, (_, i) => 'preset' + (i + 1));
+
+function eqStore(name) {
+  const key = 'eq_preset_' + name;
+  State.cfg.sections[key] = State.cfg.sections[key] || {};
+  return State.cfg.sections[key];
+}
+
+function renderEqPresets() {
+  const act = $('eqActive'), ed = $('eqEdit');
+  const cur = State.cfg.global.active_eq_preset || 'preset1';
+  /* Owned here rather than only in _loadConfig(): otherwise a redraw leaves
+     the checkbox stale and the next save writes enable_eq back from it. */
+  $('eqEnabled').checked = State.cfg.global.enable_eq === '1';
+  const opts = EQ_PRESETS.map(p => {
+    const valid = eqStore(p).valid === '1';
+    return `<option value="${p}">${p}${valid ? '' : ' (empty)'}</option>`;
+  }).join('');
+  act.innerHTML = opts; ed.innerHTML = opts;
+  act.value = cur;
+  if (!ed.value) ed.value = cur;
+  renderEqBands();
+}
+
+function renderEqBands() {
+  const name = $('eqEdit').value || 'preset1';
+  const s = eqStore(name);
+  let h = `<div class="chk"><input type="checkbox" id="eqValid" ${s.valid === '1' ? 'checked' : ''}>
+           <label for="eqValid">Preset valid / selectable</label></div><div class="grid">`;
+  for (let b = 0; b < 5; b++) {
+    h += `<div class="card" style="background:var(--card2);margin:0">
+      <h3 style="margin-top:0">Band ${b}</h3>
+      <div class="fg"><label>Frequency (Hz)</label>
+        <input type="number" id="eqF${b}" step="1" min="20" max="20000" value="${esc(s['freq' + b] ?? '')}"></div>
+      <div class="fg"><label>Gain (dB)<span class="rv" id="eqG${b}_v">${esc(s['gain' + b] ?? '0')}</span></label>
+        <input type="range" id="eqG${b}" min="-24" max="24" step="0.5" value="${esc(s['gain' + b] ?? '0')}"></div>
+      <div class="fg"><label>Q<span class="rv" id="eqQ${b}_v">${esc(s['q' + b] ?? '1')}</span></label>
+        <input type="range" id="eqQ${b}" min="0.1" max="10" step="0.1" value="${esc(s['q' + b] ?? '1')}"></div>
+    </div>`;
+  }
+  $('eqBands').innerHTML = h + '</div>';
+  for (let b = 0; b < 5; b++) {
+    const g = $('eqG' + b), q = $('eqQ' + b);
+    g.oninput = () => $('eqG' + b + '_v').textContent = g.value;
+    q.oninput = () => $('eqQ' + b + '_v').textContent = q.value;
+  }
+}
+
+$('eqEdit').onchange = renderEqBands;
+$('eqReload').onclick = () => loadConfig();
+
+$('eqSave').onclick = async () => {
+  if (!requireLink() || !State.loaded) { toast('Load the configuration first', 'err'); return; }
+  const name = $('eqEdit').value, scope = 'eq_preset_' + name, s = eqStore(name);
+  const vals = { valid: $('eqValid').checked ? '1' : '0', name };
+  for (let b = 0; b < 5; b++) {
+    vals['freq' + b] = $('eqF' + b).value;
+    vals['gain' + b] = $('eqG' + b).value;
+    vals['q' + b]    = $('eqQ' + b).value;
+  }
+  /* allowNew: an EQ preset that was never saved has no keys at all yet,
+     and creating them is exactly what this button is for. */
+  const cmds = diffCommands(scope, vals, s, true);
+
+  const active = $('eqActive').value;
+  if (active !== State.cfg.global.active_eq_preset) {
+    /* config::getEQPresetNames() only returns sections carrying valid=1, so
+       pointing active_eq_preset at an empty slot leaves the saber with an
+       active preset the firmware will not list. */
+    const activeValid = (active === name) ? vals.valid === '1'
+                                          : eqStore(active).valid === '1';
+    if (!activeValid &&
+        !confirm(`${active} is marked invalid (valid = 0).\n\n` +
+                 'The firmware only lists presets with valid = 1, so making this one ' +
+                 'active may leave the equaliser without a usable preset. Set it anyway?'))
+      return;
+    cmds.push('config set global active_eq_preset ' + active);
+  }
+  const eqOn = $('eqEnabled').checked ? '1' : '0';
+  if (eqOn !== State.cfg.global.enable_eq) cmds.push('config set global enable_eq ' + eqOn);
+  cmds.push('config save');
+
+  const r = await cmdBatch(cmds, 'Saving equalizer…');
+  Object.assign(s, vals);
+  State.cfg.global.active_eq_preset = $('eqActive').value;
+  State.cfg.global.enable_eq = eqOn;
+  renderEqPresets();
+  toast(r.failed ? 'Some commands failed' : 'Equalizer saved', r.failed ? 'err' : 'ok');
+};
+
+$('eqApplyLive').onclick = async () => {
+  if (!requireLink()) return;
+  const cmds = [];
+  for (let b = 0; b < 5; b++) {
+    cmds.push(`eq_freq ${b} ${$('eqF' + b).value}`);
+    cmds.push(`eq_gain ${b} ${$('eqG' + b).value}`);
+    cmds.push(`eq_q ${b} ${$('eqQ' + b).value}`);
+  }
+  const r = await cmdBatch(cmds, 'Applying EQ live…');
+  toast(r.failed ? 'Some EQ commands failed' : 'EQ applied to the running audio engine',
+        r.failed ? 'err' : 'ok');
+};
+
+/* parseInt(...) || TEST_CHANNEL would turn channel 0 into the default,
+   because 0 is falsy — check for NaN instead. */
+function eqTestChannel() {
+  const n = parseInt($('eqTestCh').value, 10);
+  return Number.isNaN(n) ? TEST_CHANNEL : n;
+}
+
+/* ------------------------------------------------------------------ *
+ * EQ audition pickers
+ *
+ * Sound sets are built from the configuration actually read off the saber,
+ * so the list is this device's real paths rather than a guess. Keys with no
+ * value are skipped: the firmware stores nothing for them and `loadwav`
+ * would just fail.
+ * ------------------------------------------------------------------ */
+const PROFILE_SOUNDS = [
+  ['poweron', 'Power on'], ['poweroff', 'Power off'], ['hum', 'Hum'], ['ready', 'Ready'],
+  ['ccw', 'Roll CW'], ['acw', 'Roll CCW']
+].concat(
+  [1, 2, 3, 4, 5].map(i => ['swing_h' + i, 'Swing high ' + i]),
+  [1, 2, 3, 4, 5].map(i => ['swing_l' + i, 'Swing low ' + i]),
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ['clash' + i, 'Clash ' + i])
+);
+
+const COMMON_SOUNDS = [
+  ['profilemode_wav_path', 'Profile mode'], ['usb_mode_wav_path', 'USB mode'],
+  ['wifi_mode_wav_path', 'WiFi mode'],
+  ['color_enabled_wav_path', 'Color carousel enter'], ['color_disabled_wav_path', 'Color carousel exit'],
+  ['profile1_wav_path', 'Announce profile 1'], ['profile2_wav_path', 'Announce profile 2'],
+  ['profile3_wav_path', 'Announce profile 3'], ['profile4_wav_path', 'Announce profile 4'],
+  ['profile5_wav_path', 'Announce profile 5']
+];
+
+function eqSoundsFor(set) {
+  const out = [];
+  const push = (label, path) => {
+    const p = (path || '').trim();
+    if (p) out.push([p, label + ' — ' + p]);
+  };
+  if (set === 'common') COMMON_SOUNDS.forEach(([k, l]) => push(l, State.cfg.global[k]));
+  else {
+    const store = State.cfg.sections[set] || {};
+    PROFILE_SOUNDS.forEach(([k, l]) => push(l, store[k]));
+  }
+  return out;
+}
+
+/* Set once the user picks a set themselves, so a later config reload stops
+   overriding their choice — but until then the picker follows whichever
+   profile the saber reports as active. */
+let eqSetTouched = false;
+
+function renderEqTestPickers() {
+  const set = $('eqTestSet');
+  const keep = set.value;
+  set.innerHTML = '<option value="common">Common sounds</option>' +
+    [1, 2, 3, 4, 5].map(i =>
+      `<option value="profile${i}">Profile ${i}${i === State.profile ? ' (active)' : ''}</option>`).join('');
+  set.value = (eqSetTouched && keep) ? keep : ('profile' + (State.profile || 1));
+  if (!set.value) set.value = 'profile1';
+  renderEqTestFiles();
+}
+
+function renderEqTestFiles() {
+  const list = eqSoundsFor($('eqTestSet').value);
+  const pick = $('eqTestPick');
+  pick.innerHTML = list.length
+    ? list.map(([p, l]) => `<option value="${esc(p)}">${esc(l)}</option>`).join('')
+    : '<option value="">(no paths in this device\'s config)</option>';
+  if (list.length) $('eqTestFile').value = list[0][0];
+}
+
+$('eqTestSet').onchange  = () => { eqSetTouched = true; renderEqTestFiles(); };
+$('eqTestPick').onchange = () => { if ($('eqTestPick').value) $('eqTestFile').value = $('eqTestPick').value; };
+
+$('eqTestPlay').onclick = async () => {
+  if (!requireLink()) return;
+  const f = $('eqTestFile').value.trim();
+  if (!f) { toast('Pick a sound first', 'err'); return; }
+  await playFile(f, eqTestChannel(), $('eqTestLoop').checked);
+  toast('Playing ' + f + ($('eqTestLoop').checked ? ' (looping)' : ''), 'ok');
+};
+$('eqTestStop').onclick = async () => {
+  if (!requireLink()) return;
+  await cmd('stop ' + eqTestChannel());
+};
+
+/* ------------------------------------------------------------------ *
+ * Calibration
+ * ------------------------------------------------------------------ */
+let calibStored = {};
+
+async function loadCalib() {
+  if (!requireLink()) return;
+  return LiveCtl.suspendWhile(_loadCalib);
+}
+
+async function _loadCalib() {
+  busy(true, 'Reading calibration…', 'calib print');
+  try {
+    const lines = await Link.send('calib print',
+      { endRe: /^-{8,}$/, idle: 4000, firstWait: 8000, timeout: 60000 });
+    lines.forEach(l => cons(l));
+    calibStored = parseCalibPrint(lines);
+    cons(`[page] calib print: ${lines.length} lines, ended on '${lines.reason}', ` +
+         `${Object.keys(calibStored).length} values parsed`, 'sys');
+    if (!Object.keys(calibStored).length) {
+      toast(lines.length ? 'calib print came back but could not be parsed — see Console'
+                         : 'calib print returned nothing', 'err');
+      return;
+    }
+    fillForm('formCalib', calibStored);
+    toast('Calibration loaded', 'ok');
+  } catch (e) { toast('calib print failed: ' + e.message, 'err'); }
+  finally { busy(false); }
+}
+
+$('cReload').onclick = loadCalib;
+
+async function applyCalib(save) {
+  if (!requireLink()) return;
+  const vals = readForm('formCalib');
+  const cmds = [];
+  for (const f of CALIB_FIELDS) {
+    if (!f.cmd) continue;
+    const v = vals[f.k];
+    if (v === undefined || v === '') continue;
+    if (calibStored[f.k] !== undefined && sameValue(calibStored[f.k], v)) continue;
+    cmds.push(`${f.cmd} ${v}`);
+  }
+  if (!cmds.length && !save) { toast('Nothing changed'); return; }
+  if (save) cmds.push('calib save');
+  const r = await cmdBatch(cmds, save ? 'Applying + saving calibration…' : 'Applying calibration…');
+  Object.assign(calibStored, vals);
+  toast(r.failed ? 'Some commands failed' : 'Calibration ' + (save ? 'saved to SD' : 'applied to RAM'),
+        r.failed ? 'err' : 'ok');
+}
+
+$('cSave').onclick   = () => applyCalib(true);
+$('cLoadSd').onclick = async () => { if (requireLink()) { await cmd('calib load'); await loadCalib(); } };
+
+/* Long procedures — no response wait, the device streams progress for minutes */
+async function longProc(c, note) {
+  if (!requireLink()) return;
+  if (!confirm(`Run "${c}"?\n\n${note}\n\nThe saber enters DEBUG mode; send \"debug off\" afterwards.`)) return;
+  $$('nav.tabs button').forEach(b => { if (b.dataset.tab === 'console') b.click(); });
+  await cmd(c, { idle: 0, timeout: 0, fireAndForget: true });
+  toast('Started — follow the console', 'ok');
+}
+$('cCalibrate').onclick  = () => longProc('calib calibrate', 'Keep the saber perfectly still in any position for 30 seconds.');
+$('cThresholds').onclick = () => longProc('calib thresholds', 'Follow the movement instructions. Takes several minutes.');
+$('cScan').onclick       = () => longProc('calib scan', 'Guided directional strike scan to find dead zones.');
+$('cVerify').onclick     = async () => { if (requireLink()) await cmd('calib verify', { idle: 2500, timeout: 40000 }); };
+$('cInvert').onclick     = async () => { if (requireLink()) await cmd('calib invert_ud'); };
+
+$('csEasier').onclick = async () => { if (requireLink()) await cmd('clash_sens easier'); };
+$('csHarder').onclick = async () => { if (requireLink()) await cmd('clash_sens harder'); };
+$('csPrint').onclick  = async () => { if (requireLink()) await cmd('clash_sens print', { idle: 1500 }); };
+$('csSave').onclick   = async () => { if (requireLink()) await cmd('clash_sens save'); };
+$('dtPrint').onclick  = async () => { if (requireLink()) await cmd('detection print', { idle: 2500, timeout: 40000 }); };
+$('ceExplain').onclick= async () => { if (requireLink()) await cmd('clash_explain', { idle: 2500, timeout: 40000 }); };
+$('chHistory').onclick= async () => { if (requireLink()) await cmd('clash_history 20', { idle: 2500, timeout: 40000 }); };
+
+$('bdSet').onclick    = async () => { if (requireLink()) await cmd('blade_debug ' + $('bdMode').value); };
+$('simClash').onclick = async () => { if (requireLink()) await cmd('clash_simulate ' + $('simInt').value); };
+$('simFlash').onclick = async () => { if (requireLink()) await cmd('blade_flash ' + $('simInt').value); };
+
+/* ------------------------------------------------------------------ *
+ * Files
+ * ------------------------------------------------------------------ */
+function joinPath(base, name) {
+  if (base.endsWith('/')) return base + name;
+  return base + '/' + name;
+}
+
+/* `ls` prints "name (123 bytes)" for files and "name/" for directories,
+   preceded by "[SDCARD] Listing directory: <path>". */
+function parseLs(lines) {
+  const out = [];
+  for (const raw of lines) {
+    const t = raw.replace(/\r$/, '');
+    const s = t.trim();
+    if (!s || /^\[SDCARD\]/.test(s) || /^\[ERROR\]/.test(s)) continue;
+    if (/^\s/.test(t) && out.length) continue;              // nested level, skip
+    const fm = s.match(/^(.*?)\s+\((\d+)\s+bytes\)$/);
+    if (fm) { out.push({ name: fm[1], size: +fm[2], dir: false }); continue; }
+    if (s.endsWith('/')) { out.push({ name: s.slice(0, -1), size: 0, dir: true }); continue; }
+  }
+  return out;
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(2) + ' MB';
+}
+
+async function listFiles(path) {
+  if (!requireLink()) return;
+  return LiveCtl.suspendWhile(() => _listFiles(path));
+}
+
+async function _listFiles(path) {
+  const p = path || $('fPath').value.trim() || '/';
+  $('fPath').value = p;
+  busy(true, 'Listing ' + p + '…');
+  try {
+    const lines = await Link.send('ls ' + p, { idle: 2500, timeout: 60000,
+      onProgress: n => busyProgress(n + ' lines…') });
+    lines.forEach(l => cons(l));
+    const items = parseLs(lines);
+    items.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+    if (!items.length) { $('fList').innerHTML = '<p style="color:var(--muted)">Empty directory (or path not found).</p>'; return; }
+    let h = '<table><thead><tr><th>Name</th><th style="width:110px">Size</th><th style="width:150px">Actions</th></tr></thead><tbody>';
+    for (const it of items) {
+      const full = joinPath(p, it.name);
+      h += `<tr><td>${it.dir ? '📁 ' : '📄 '}${esc(it.name)}</td>
+            <td class="mono">${it.dir ? '—' : fmtSize(it.size)}</td><td>`;
+      if (it.dir) h += `<button data-open="${esc(full)}">Open</button> `;
+      else h += `<button data-playf="${esc(full)}">▶</button> `;
+      h += `<button class="btn-danger" data-rm="${esc(full)}">🗑</button></td></tr>`;
+    }
+    $('fList').innerHTML = h + '</tbody></table>';
+  } catch (e) { toast('ls failed: ' + e.message, 'err'); }
+  finally { busy(false); }
+}
+
+$('fGo').onclick = () => listFiles();
+$('fRefresh').onclick = () => listFiles();
+$('fUp').onclick = () => {
+  const p = $('fPath').value.replace(/\/+$/, '');
+  const i = p.lastIndexOf('/');
+  listFiles(i <= 0 ? '/' : p.slice(0, i));
+};
+$('fMkdir').onclick = async () => {
+  if (!requireLink()) return;
+  const n = prompt('New folder name:');
+  if (!n) return;
+  await cmd('mkdir ' + joinPath($('fPath').value, n.trim()));
+  listFiles();
+};
+$('fList').addEventListener('click', async e => {
+  const o = e.target.closest('[data-open]');
+  if (o) return listFiles(o.dataset.open);
+  const pf = e.target.closest('[data-playf]');
+  if (pf) { if (requireLink()) await playFile(pf.dataset.playf); return; }
+  const r = e.target.closest('[data-rm]');
+  if (r) {
+    if (!confirm('Delete ' + r.dataset.rm + ' ?')) return;
+    await cmd('rm ' + r.dataset.rm);
+    listFiles();
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * System
+ * ------------------------------------------------------------------ */
+function sysOut(lines) {
+  const el = $('sysOut');
+  el.textContent += lines.join('\n') + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+async function run(c, opts) {
+  if (!requireLink()) return [];
+  const l = await cmd(c, opts);
+  sysOut(['> ' + c, ...l]);
+  return l;
+}
+
+$('sysRam').onclick      = () => run('ram');
+$('sysBatt').onclick     = () => run('battery', { idle: 1800 });
+$('sysTemp').onclick     = () => run('temp', { idle: 1500 });
+$('sysSd').onclick       = () => run('sdcard info', { idle: 2000 });
+$('sysChannels').onclick = () => run('channels', { idle: 2500 });
+$('sysStatus').onclick   = () => run('status', { idle: 2500 });
+$('sysProfiles').onclick = () => run('profiles', { idle: 1500 });
+$('sysHelp').onclick     = () => run('help', { idle: 3000, timeout: 60000 });
+$('cfgPrint').onclick    = () => run('config print', { endRe: /^===\s*END CONFIGURATION/i, idle: 2500, timeout: 90000 });
+
+$('cfgSave').onclick = async () => { if (requireLink()) { await cmd('config save'); toast('config save sent', 'ok'); } };
+$('cfgReset').onclick = async () => {
+  if (!requireLink()) return;
+  if (!confirm('config reset overwrites config.txt with factory defaults.\nAll your settings are lost. Continue?')) return;
+  await cmd('config reset', { idle: 3000, timeout: 30000 });
+  toast('Defaults written — reboot to apply', 'ok');
+};
+$('sysReboot').onclick = async () => {
+  if (!requireLink()) return;
+  if (!confirm('Reboot the saber now? The connection will drop.')) return;
+  await cmd('reboot', { fireAndForget: true });
+  toast('Reboot sent');
+};
+$('logSet').onclick  = async () => { if (requireLink()) await cmd('log ' + $('logCh').value); };
+$('logSave').onclick = async () => { if (requireLink()) await cmd('log save'); };
+$('logOn').onclick   = async () => { if (requireLink()) await cmd('log on'); };
+
+/* Blade test */
+$('tcPalette').innerHTML = BLADE_COLORS.map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+$('tcSet').onclick = async () => {
+  if (!requireLink()) return;
+  await testColor($('tcPalette').value);
+};
+$('tcRaw').onclick = async () => {
+  if (!requireLink()) return;
+  const hex = $('tcColor').value.replace('#', '').toUpperCase();
+  const w = parseInt($('tcWhite').value, 10) || 0;
+  /* colorw takes one 0xRRGGBBWW word; the white level is the low byte. */
+  await cmd('colorw 0x' + hex + w.toString(16).toUpperCase().padStart(2, '0'));
+  toast('Raw RGBW set — blade::update() repaints from currentColor on the next loop pass');
+};
+/* Any manual blade command means the user has taken over: a pending auto-off
+   from an earlier Test would otherwise blank the blade under them. */
+$('tcOn').onclick        = async () => { cancelTestAutoOff(); if (requireLink()) await cmd('ledon'); };
+$('tcOff').onclick       = async () => { cancelTestAutoOff(); if (requireLink()) await cmd('ledoff'); };
+$('tcPulse').onclick     = async () => { cancelTestAutoOff(); if (requireLink()) await cmd('pulse'); };
+$('tcStopPulse').onclick = async () => { cancelTestAutoOff(); if (requireLink()) await cmd('stoppulse'); };
+
+/* ------------------------------------------------------------------ *
+ * Status strip refresh
+ * ------------------------------------------------------------------ */
+async function refreshStatus() {
+  if (!Link.isConnected()) return;
+  return LiveCtl.suspendWhile(_refreshStatus);
+}
+
+async function _refreshStatus() {
+  try {
+    const ram = await Link.send('ram', { idle: 900 });
+    const m = ram.join(' ').match(/Free heap:\s*(\d+)/i);
+    if (m) $('stHeap').textContent = (m[1] / 1024).toFixed(0) + ' KB';
+
+    const bat = await Link.send('battery', { idle: 1800 });
+    const bt = bat.join('\n');
+    const bv = bt.match(/Voltage\s*:\s*([\d.]+)\s*V/i);
+    const bp = bt.match(/Level\s*:\s*(\d+)%/i);
+    if (bp) {
+      const pct = +bp[1];
+      $('stBatt').textContent = pct + '%' + (bv ? ' · ' + bv[1] + ' V' : '');
+      $('stBattBar').style.width = pct + '%';
+      $('stBattBar').style.background = pct < 20 ? 'var(--err)' : pct < 50 ? 'var(--warn)' : 'var(--ok)';
+    }
+
+    const tp = await Link.send('temp', { idle: 1200 });
+    const tm = tp.join(' ').match(/IMU die:\s*([\d.-]+)\s*C/i);
+    if (tm) $('stTemp').textContent = tm[1] + ' °C';
+
+    const sd = await Link.send('sdcard info', { idle: 2000 });
+    const st = sd.join('\n');
+    const used = st.match(/Used[^:]*:\s*([\d.]+)\s*(\w+)/i);
+    const tot  = st.match(/Total[^:]*:\s*([\d.]+)\s*(\w+)/i);
+    if (used && tot) {
+      $('stSd').textContent = `${used[1]} / ${tot[1]} ${tot[2]}`;
+      const u = parseFloat(used[1]), t = parseFloat(tot[1]);
+      if (t > 0) $('stSdBar').style.width = Math.min(100, u / t * 100) + '%';
+    }
+  } catch (e) { /* a refresh failure must never break the page */ }
+}
+
+$('sysRefresh').onclick = async () => {
+  busy(true, 'Refreshing status…');
+  try { await refreshStatus(); toast('Status updated', 'ok'); }
+  finally { busy(false); }
+};
+
+/* ------------------------------------------------------------------ *
+ * Console
+ * ------------------------------------------------------------------ */
+const hist = [];
+let histIdx = -1;
+
+async function sendTyped() {
+  const v = $('cmdIn').value.trim();
+  if (!v) return;
+  if (!requireLink()) return;
+  hist.push(v); histIdx = hist.length;
+  $('cmdIn').value = '';
+  await cmd(v, { idle: 2500, timeout: 120000 });
+}
+$('cmdSend').onclick = sendTyped;
+$('cmdIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { sendTyped(); return; }
+  if (e.key === 'ArrowUp')   { if (histIdx > 0) $('cmdIn').value = hist[--histIdx]; e.preventDefault(); }
+  if (e.key === 'ArrowDown') {
+    if (histIdx < hist.length - 1) $('cmdIn').value = hist[++histIdx];
+    else { histIdx = hist.length; $('cmdIn').value = ''; }
+    e.preventDefault();
+  }
+});
+$('cmdClear').onclick = () => { $('cons').textContent = ''; };
+
+/* ------------------------------------------------------------------ *
+ * Link state
+ * ------------------------------------------------------------------ */
+function setLinkUi(connected) {
+  $('linkDot').classList.toggle('on', connected);
+  $('linkText').textContent = connected ? 'Connected' : 'Offline';
+  if (!connected) {
+    $('devName').textContent = 'not connected';
+    ['stProfile', 'stHeap', 'stBatt', 'stSd', 'stTemp'].forEach(i => $(i).textContent = '–');
+    $('stBattBar').style.width = '0';
+    $('stSdBar').style.width = '0';
+  }
+  LiveCtl.updateBadge();
+  if (!connected) { State.loaded = false; cancelTestAutoOff(); }
+  setConfigBanner();
+}
+
+/* ------------------------------------------------------------------ *
+ * Boot
+ * ------------------------------------------------------------------ */
+renderForm('formGlobal',  GLOBAL_FIELDS,        'g');
+renderForm('formSwing',   SWING_FIELDS,         's');
+renderForm('formProfile', PROFILE_FIELDS_CLEAN, 'p');
+renderForm('formCalib',   CALIB_FIELDS,         'c');
+renderProfileSelector();
+renderEqPresets();
+renderEqTestPickers();
+initCharts();
+setLinkUi(false);
+setConfigBanner();
+
+Link.onSample(onSample);
+Link.onLine(line => { if ($('cmdEcho').checked) cons(line, 'sys'); });
+Link.onState(async connected => {
+  setLinkUi(connected);
+  if (!connected) { LiveCtl.apply(); return; }
+  toast('Connected', 'ok');
+  /* Each of these suspends the stream while it owns the link, so the
+     initial read is never fighting the telemetry even though the Live
+     tab is the one on screen at connection time. */
+  await loadConfig(true);
+  await loadCalib();
+  await refreshStatus();
+  toast('Device data loaded', 'ok');
+  await LiveCtl.apply();
+});
+
+</script>
+</body>
+</html>
